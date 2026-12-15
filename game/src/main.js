@@ -1,6 +1,6 @@
 // THE TIDE DID IT — One Wave Later. A spot-the-difference investigation:
 // the tide passed through each scene and quietly changed ten things.
-// 6 chapters x 12 scenes = 72 scenes, 10 fair differences each = 720.
+// 6 chapters x 20 scenes = 120 scenes, 10 fair differences each = 1,200.
 // Click either picture. Wrong clicks raise the water and cost 8 seconds.
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');
 const W=1280,H=720;let DPR=1;
@@ -11,12 +11,12 @@ const SHOT=qs.get('shot');
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const pick=(r,arr)=>arr[Math.floor(r()*arr.length)];
 const CHAPTERS=[
- {name:'Harbor Dawn',scenes:['The Fish Market Pier','Gull Rock Landing','The Net-Menders Yard','Lantern Quay at Dawn','The Crab Pots','Sail Loft Row','The Tide Bell Steps','Herring Smoke Alley','The Oyster Beds','Compass Rose Corner','The Rope Walk','Mackerel Row at First Light'],sky:['#f7c873','#f2a65a','#7fb5b5'],far:'#5b7f8c',ground:'#8a5a3b',water:'#2e7f86',accent:'#ffd166',props:['boat','lantern','crate','barrel','flag','gull','sign','cat','bucket','rope','fish','lamp'],signs:['FRESH FISH','PIER 9','OPEN','CRABS','TEA']},
- {name:'Night Market',scenes:['Lantern Row After Rain','The Noodle Stalls','Paper Umbrella Lane','The Sweet Sellers','Rain Barrel Corner','The Tea House Steps','Festival String Court','The Night Bazaar Gate','The Dumpling Steam Court','Moon Gate Alley','The Paper Kite Stall','Sesame Cake Corner'],sky:['#2b2a5e','#4a3a78','#8a4a6b'],far:'#241f45',ground:'#4a3350',water:'#3a5a7c',accent:'#ffb703',props:['lantern','stall','sign','cat','plant','flag','crate','lamp','umbrella','bowl','bird','barrel'],signs:['NOODLES','LANTERNS','OPEN','SWEETS','TEA HOUSE']},
- {name:'Conservatory',scenes:['The Glasshouse at Noon','The Orchid Gallery','Fern Grotto','The Seed Library','Mist House Corner','The Butterfly Dome','Potting Bench Row','The Old Orangery','The Cactus Court','Rain Chain Terrace','The Moss Stair','Citrus House Nook'],sky:['#bfe8c9','#7fc98f','#3f7d5a'],far:'#2f5d46',ground:'#5d7a45',water:'#4a9a8c',accent:'#ffe08a',props:['plant','bird','pot','sign','lamp','butterfly','crate','cat','flower','bench','flag','bucket'],signs:['ORCHIDS','FERNS','OPEN','SEEDS','MIST']},
- {name:'Night Train',scenes:['Platform Nine, Last Train','The Ticket Hall','Luggage Trolley Bay','The Station Cafe','Signal Box Steps','The Night Mail Van','Bench Row, Track Two','The Departures Board','The Clock Tower Steps','Parcel Office Window','The Velvet Waiting Room','Trackside Tea Trolley'],sky:['#1d2a4a','#31456e','#6b7fa3'],far:'#16203a',ground:'#3d3a4a',water:'#2a4a6b',accent:'#ffd166',props:['lamp','sign','crate','cat','clock','bench','flag','suitcase','plant','bird','lantern','barrel'],signs:['PLATFORM 9','TICKETS','DEPARTS','CAFE','LUGGAGE']},
- {name:'Coral Reef',scenes:['The Sunken Shell Market','Pearl Divers Reef','The Turtle Garden','Anchor Graveyard','Coral Arch Market','The Jellyfish Drift','Shell Collector Cove','The Sunken Chest','The Seahorse Nursery','Kelp Forest Gate','The Sand Dollar Bank','Octopus Reading Nook'],sky:['#7fd4e8','#3a9ac4','#1668a0'],far:'#0f4a78',ground:'#e8d8a8',water:'#1a7fae',accent:'#ffb703',props:['fish','shell','coral','star','turtle','chest','plant','jelly','crab','sign','anchor','pearl'],signs:['SHELLS','PEARLS','OPEN','CORAL','TIDE']},
- {name:'Snow Village',scenes:['First Snow on Baker Street','The Cocoa Stall','Bookshop Corner','Sled Hill Steps','The Village Inn Yard','Pine Lantern Lane','The Frozen Fountain','Market Square in Snow','The Ice Skate Pond','Gingerbread Row','The Post Box Corner','Lantern Sled Depot'],sky:['#cfe4f5','#9fc2e0','#6b93b8'],far:'#5a7a9c',ground:'#eef4fa',water:'#7fb0cc',accent:'#e4572e',props:['tree','lamp','sign','cat','sled','crate','snowman','flag','plant','bird','barrel','lantern'],signs:['BAKERY','OPEN','COCOA','BOOKS','INN']},
+ {name:'Harbor Dawn',scenes:['The Fish Market Pier','Gull Rock Landing','The Net-Menders Yard','Lantern Quay at Dawn','The Crab Pots','Sail Loft Row','The Tide Bell Steps','Herring Smoke Alley','The Oyster Beds','Compass Rose Corner','The Rope Walk','Mackerel Row at First Light','The Salt Store Steps','Low Tide at Gull Pier','The Chart Seller Stall','Anchor Chain Corner','The Morning Catch Scales','Beacon Keeper Cottage','The Net Loft Window','Harbor Master Door'],sky:['#f7c873','#f2a65a','#7fb5b5'],far:'#5b7f8c',ground:'#8a5a3b',water:'#2e7f86',accent:'#ffd166',props:['boat','lantern','crate','barrel','flag','gull','sign','cat','bucket','rope','fish','lamp'],signs:['FRESH FISH','PIER 9','OPEN','CRABS','TEA']},
+ {name:'Night Market',scenes:['Lantern Row After Rain','The Noodle Stalls','Paper Umbrella Lane','The Sweet Sellers','Rain Barrel Corner','The Tea House Steps','Festival String Court','The Night Bazaar Gate','The Dumpling Steam Court','Moon Gate Alley','The Paper Kite Stall','Sesame Cake Corner','The Lantern Repair Bench','Ginger Soup Corner','The Ribbon Seller Row','Midnight Flower Stalls','The Paper Fan Court','Soy Sauce Alley','The Fortune Teller Tent','Steamed Bun Steps'],sky:['#2b2a5e','#4a3a78','#8a4a6b'],far:'#241f45',ground:'#4a3350',water:'#3a5a7c',accent:'#ffb703',props:['lantern','stall','sign','cat','plant','flag','crate','lamp','umbrella','bowl','bird','barrel'],signs:['NOODLES','LANTERNS','OPEN','SWEETS','TEA HOUSE']},
+ {name:'Conservatory',scenes:['The Glasshouse at Noon','The Orchid Gallery','Fern Grotto','The Seed Library','Mist House Corner','The Butterfly Dome','Potting Bench Row','The Old Orangery','The Cactus Court','Rain Chain Terrace','The Moss Stair','Citrus House Nook','The Palm House Arcade','Water Lily Basin','The Herb Spiral','Glass Roof Rain','The Fern Collector Desk','Bamboo Screen Walk','The Pollinator Corner','Winter Garden Steps'],sky:['#bfe8c9','#7fc98f','#3f7d5a'],far:'#2f5d46',ground:'#5d7a45',water:'#4a9a8c',accent:'#ffe08a',props:['plant','bird','pot','sign','lamp','butterfly','crate','cat','flower','bench','flag','bucket'],signs:['ORCHIDS','FERNS','OPEN','SEEDS','MIST']},
+ {name:'Night Train',scenes:['Platform Nine, Last Train','The Ticket Hall','Luggage Trolley Bay','The Station Cafe','Signal Box Steps','The Night Mail Van','Bench Row, Track Two','The Departures Board','The Clock Tower Steps','Parcel Office Window','The Velvet Waiting Room','Trackside Tea Trolley','The Porters Rest Bench','Signal Lamp Store','The Sleeper Car Window','Lost Property Office','The Dining Car Steps','Steam Cloud Platform','The Conductors Cabin','Midnight Post Sacks'],sky:['#1d2a4a','#31456e','#6b7fa3'],far:'#16203a',ground:'#3d3a4a',water:'#2a4a6b',accent:'#ffd166',props:['lamp','sign','crate','cat','clock','bench','flag','suitcase','plant','bird','lantern','barrel'],signs:['PLATFORM 9','TICKETS','DEPARTS','CAFE','LUGGAGE']},
+ {name:'Coral Reef',scenes:['The Sunken Shell Market','Pearl Divers Reef','The Turtle Garden','Anchor Graveyard','Coral Arch Market','The Jellyfish Drift','Shell Collector Cove','The Sunken Chest','The Seahorse Nursery','Kelp Forest Gate','The Sand Dollar Bank','Octopus Reading Nook','The Starfish Steps','Eel Garden Gate','The Pearl Oyster Beds','Sunken Bell Tower','The Crab Market Stall','Anemone Alley','The Diver Trail Marker','Moon Jelly Lagoon'],sky:['#7fd4e8','#3a9ac4','#1668a0'],far:'#0f4a78',ground:'#e8d8a8',water:'#1a7fae',accent:'#ffb703',props:['fish','shell','coral','star','turtle','chest','plant','jelly','crab','sign','anchor','pearl'],signs:['SHELLS','PEARLS','OPEN','CORAL','TIDE']},
+ {name:'Snow Village',scenes:['First Snow on Baker Street','The Cocoa Stall','Bookshop Corner','Sled Hill Steps','The Village Inn Yard','Pine Lantern Lane','The Frozen Fountain','Market Square in Snow','The Ice Skate Pond','Gingerbread Row','The Post Box Corner','Lantern Sled Depot','The Toboggan Repair Shed','Candlelit Book Nook','The Frozen Mill Wheel','Pine Cone Market','The Skating Teachers Bench','Snow Lantern Steps','The Winter Post Office','Hot Chestnut Corner'],sky:['#cfe4f5','#9fc2e0','#6b93b8'],far:'#5a7a9c',ground:'#eef4fa',water:'#7fb0cc',accent:'#e4572e',props:['tree','lamp','sign','cat','sled','crate','snowman','flag','plant','bird','barrel','lantern'],signs:['BAKERY','OPEN','COCOA','BOOKS','INN']},
 ];
 const PALETTE=['#e4572e','#f2a65a','#ffd166','#7fc98f','#2e9a8c','#3a7bd5','#7b5ea7','#e86a92','#f4f1de','#8a5a3b'];
 const DIFF_KINDS=['colour','missing','added','moved','resized','sign','flipped'];
@@ -80,12 +80,12 @@ const cap=s=>s[0].toUpperCase()+s.slice(1);
 // ---------- state ----------
 let sceneIdx=0,scene=makeScene(0,0),score=0,streak=0,wrong=0,timeLeft=150,playing=true,paused=false,muted=false;
 let hints=3,loupe=false,mouse={x:640,y:360},aim={x:0.3,y:0.45,panel:0},hintMark=null,toast='',toastT=0,shake=0,splashes=[],won=false;
-let cleared=new Set(JSON.parse(localStorage.getItem('tide-cleared-v2')||'[]'));
+let cleared=new Set(JSON.parse(localStorage.getItem('tide-cleared-v3')||'[]'));
 const foundCount=()=>scene.diffs.filter(d=>d.found).length;
-const TOTAL_SCENES=72;
-function loadScene(i){sceneIdx=((i%TOTAL_SCENES)+TOTAL_SCENES)%TOTAL_SCENES;scene=makeScene(Math.floor(sceneIdx/12),sceneIdx%12);
+const TOTAL_SCENES=120;
+function loadScene(i){sceneIdx=((i%TOTAL_SCENES)+TOTAL_SCENES)%TOTAL_SCENES;scene=makeScene(Math.floor(sceneIdx/20),sceneIdx%20);
  timeLeft=150;wrong=0;streak=0;score=0;hints=3;hintMark=null;won=false;playing=true;paused=false;
- toast=`Scene ${sceneIdx+1} of 72 — ten changes hide here`;toastT=3;}
+ toast=`Scene ${sceneIdx+1} of 120 — ten changes hide here`;toastT=3;}
 // ---------- audio ----------
 let AC=null;function beep(f,d=0.12,type='sine',g=0.05){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
  const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;
@@ -111,10 +111,17 @@ function drawBG(x,y,w,h,sc,side){
  // painterly wash: seeded brush dabs + grain over the flat gradient,
  // identical in both panels (same seed), under everything readable
  const tr=rng(sc.chapter*101+sc.variant*17+3);
- for(let i=0;i<110;i++){const bx=x+tr()*w,by=y+tr()*h;
-  ctx.fillStyle=tr()<0.55?'rgba(255,255,255,0.05)':tr()<0.5?'rgba(0,0,0,0.045)':'rgba(255,220,160,0.05)';
-  ctx.beginPath();ctx.ellipse(bx,by,18+tr()*52,3.5+tr()*7,(tr()-0.5)*0.5,0,7);ctx.fill();}
- for(let i=0;i<260;i++){ctx.fillStyle=tr()<0.5?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.05)';
+ const wash=[ch.sky[0],ch.sky[1],ch.sky[2],ch.accent,ch.far,'#ffffff','#201812'];
+ for(let i=0;i<240;i++){const bx=x+tr()*w,by=y+tr()*h;
+  ctx.globalAlpha=0.035+tr()*0.055;ctx.fillStyle=wash[Math.floor(tr()*wash.length)];
+  ctx.beginPath();ctx.ellipse(bx,by,14+tr()*64,3+tr()*8,(tr()-0.5)*0.55,0,7);ctx.fill();}
+ ctx.globalAlpha=1;
+ // visible directional brush strokes, same seed both panels
+ for(let i=0;i<90;i++){const bx=x+tr()*w,by=y+tr()*h,len=22+tr()*58,ang=(tr()-0.5)*0.7;
+  ctx.strokeStyle=tr()<0.5?'rgba(255,244,214,0.07)':'rgba(10,24,30,0.07)';
+  ctx.lineWidth=2+tr()*4;ctx.beginPath();ctx.moveTo(bx,by);
+  ctx.quadraticCurveTo(bx+Math.cos(ang)*len/2,by+Math.sin(ang)*len/2-4,bx+Math.cos(ang)*len,by+Math.sin(ang)*len);ctx.stroke();}
+ for(let i=0;i<420;i++){ctx.fillStyle=tr()<0.5?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.05)';
   ctx.fillRect(x+tr()*w,y+tr()*h,2,2);}
  const r=rng(sc.chapter*31+sc.variant*7+5);
  // sun / moon with halo
@@ -276,6 +283,9 @@ function drawProp(o,x,y,s){
   rr(-13,-4,26,9,4);F(c);rr(4,4,9,18,4);F(c);line(-18,6,-34,-8,'#8a5a3b',3.4);line(18,6,34,-10,'#8a5a3b',3.4);circ(0,8,3,dark);circ(0,18,3,dark);break;
  default:circ(0,0,22,c);circ(-7,-7,7,c2);
  }
+ // impasto: one soft top-light stroke over every prop, same both panels
+ ctx.shadowBlur=0;ctx.globalAlpha=0.07;ctx.fillStyle='#fff6dd';
+ ctx.beginPath();ctx.ellipse(-8,-20,20,7,-0.35,0,7);ctx.fill();ctx.globalAlpha=1;
  ctx.restore();
 }
 // ---------- panels ----------
@@ -314,6 +324,13 @@ function drawPanel(p,side){
   if(!skip)drawProp(oo,px,py,s);
   if(extra)drawProp(o,p.x+(o.x+d.dx)*p.w,p.y+(o.y+d.dy)*p.h,s*0.85);
  });
+ // dappled painted light over the props: seeded, identical both panels,
+ // faint enough that no difference is hidden or faked by it
+ const dr=rng(scene.chapter*101+scene.variant*17+3);
+ for(let i=0;i<70;i++){const bx=p.x+dr()*p.w,by=p.y+dr()*p.h;
+  ctx.globalAlpha=0.028+dr()*0.04;ctx.fillStyle=dr()<0.6?'#fff0c8':'#10242c';
+  ctx.beginPath();ctx.ellipse(bx,by,16+dr()*46,3+dr()*6,(dr()-0.5)*0.5,0,7);ctx.fill();}
+ ctx.globalAlpha=1;
  // warm light from above + soft vignette + dark foreground corners:
  // depth over the flat fills, kept faint so differences stay readable
  const lg=ctx.createRadialGradient(p.x+p.w*0.72,p.y+30,40,p.x+p.w*0.72,p.y+30,p.w*0.95);
@@ -356,7 +373,7 @@ function draw(){
  txt('THE TIDE DID IT',26,30,30,'#ffe9a8','left',800);
  txt('one wave later · spot the ten changes',28,58,15,'#9fd4d8','left',600,'Georgia,serif');
  txt(`Chapter ${scene.chapter+1} · ${scene.ch.name}`,640,28,21,'#ffffff');
- txt(`${scene.name} · Scene ${sceneIdx+1} of 72`,640,54,15,'#9fd4d8');
+ txt(`${scene.name} · Scene ${sceneIdx+1} of 120`,640,54,15,'#9fd4d8');
  const left=10-foundCount();
  txt(`${left} STILL HIDDEN`,1032,30,26,left?'#ffd166':'#7fe0a8','right',800);
  txt(`${foundCount()} of 10 found`,1032,58,15,'#cfe8ea','right');
@@ -394,14 +411,14 @@ function draw(){
   const bx=26+i*158,bw=150,active=i===scene.chapter;
   rr(bx,618,bw,44,10);ctx.fillStyle=active?'#ffd166':'rgba(255,255,255,0.09)';ctx.fill();
   if(active){ctx.strokeStyle='#fff3d6';ctx.lineWidth=2;ctx.stroke();}
-  const done=[0,1,2,3,4,5,6,7,8,9,10,11].filter(v=>cleared.has(i*12+v)).length;
+  const done=Array.from({length:20},(_,v)=>v).filter(v=>cleared.has(i*20+v)).length;
   txt(`${i+1}. ${ch.name}`,bx+bw/2,634,15,active?'#06222b':'#e8f4f4');
-  txt(done?`${done}/12 scenes proven`:'12 scenes · 120 diffs',bx+bw/2,652,12,active?'#5a4a1a':'#9fd4d8');});
+  txt(done?`${done}/20 scenes proven`:'20 scenes · 200 diffs',bx+bw/2,652,12,active?'#5a4a1a':'#9fd4d8');});
  // buttons right
  const btns=[['🧭 HINT ×'+hints+' · −10s [H]',982,158],['🔍 LOUPE '+(loupe?'ON':'[L]'),1148,106]];
  btns.forEach(([label,bx,bw])=>{rr(bx,618,bw,44,10);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fill();
   ctx.strokeStyle='rgba(255,209,102,0.7)';ctx.lineWidth=1.6;ctx.stroke();txt(label,bx+bw/2,641,13,'#ffe9a8');});
- txt('72 scenes · 6 chapters · 720 fair differences · click either picture · arrows + Enter aim · Tab switch picture · P pause · M mute',640,690,14,'#7fb5ba');
+ txt('120 scenes · 6 chapters · 1,200 fair differences · click either picture · arrows + Enter aim · Tab switch picture · P pause · M mute',640,690,14,'#7fb5ba');
  if(toastT>0&&toast){ctx.font='700 16px Georgia,serif';
   const tw=Math.min(760,ctx.measureText(toast).width+44);
   rr(640-tw/2,532,tw,32,16);ctx.fillStyle='rgba(6,34,43,0.92)';ctx.fill();
@@ -409,7 +426,7 @@ function draw(){
  if(loupe)drawLoupe();
  if(paused)overlay('PAUSED','The tide waits for no one — except now.','Press P to resume');
  if(won)overlay('CASE PROVEN 🌊',`All ten changes found · score ${score.toLocaleString()} · ${fmtTime(timeLeft)} to spare`,
-  sceneIdx<71?'Press Enter for the next scene':'Every scene proven — press Enter to play again');
+  sceneIdx<119?'Press Enter for the next scene':'Every scene proven — press Enter to play again');
  if(playing&&timeLeft<=0&&!won)overlay('THE TIDE TOOK IT',`${foundCount()} of 10 proven before the water rose`,'Press R to retry this scene');
 }
 function drawLoupe(){
@@ -436,7 +453,7 @@ function trySpot(panel,fx,fy,px,py){
   toast=`✓ ${d.label} +${gain}`;toastT=2.4;sfx.found();
   document.getElementById('status').textContent=toast;
   if(foundCount()===10){won=true;score+=Math.ceil(timeLeft)*5;cleared.add(sceneIdx);
-   localStorage.setItem('tide-cleared-v2',JSON.stringify([...cleared]));sfx.win();}
+   localStorage.setItem('tide-cleared-v3',JSON.stringify([...cleared]));sfx.win();}
  }else{wrong++;streak=0;timeLeft=Math.max(0,timeLeft-8);shake=1;sfx.wrong();
   splashes.push({x:px,y:py,r:6,a:0.9});
   toast='🌊 Wrong — the water rises, −8 seconds';toastT=2;}
@@ -448,7 +465,7 @@ function toGame(e){const r=cv.getBoundingClientRect();
 cv.addEventListener('pointermove',e=>{mouse=toGame(e);});
 cv.addEventListener('pointerdown',e=>{const m=toGame(e);mouse=m;
  // chapter strip + buttons
- if(m.y>=618&&m.y<=662){for(let i=0;i<6;i++)if(m.x>=26+i*158&&m.x<=176+i*158){loadScene(i*12);return;}
+ if(m.y>=618&&m.y<=662){for(let i=0;i<6;i++)if(m.x>=26+i*158&&m.x<=176+i*158){loadScene(i*20);return;}
   if(m.x>=982&&m.x<=1140){useHint();return;}if(m.x>=1148&&m.x<=1254){loupe=!loupe;return;}}
  const hit=panelAt(m.x,m.y);if(hit){aim={x:hit.fx,y:hit.fy,panel:hit.panel};trySpot(hit.panel,hit.fx,hit.fy,m.x,m.y);}});
 function useHint(){if(hints<=0||paused||won){toast='No compass hints left this scene';toastT=2;return;}
@@ -468,13 +485,13 @@ addEventListener('keydown',e=>{
  if(k==='arrowright'||k==='d')aim.x=Math.min(0.98,aim.x+step);
  if(k==='arrowup'||k==='w')aim.y=Math.max(0.03,aim.y-step);
  if(k==='arrowdown'||k==='s')aim.y=Math.min(0.97,aim.y+step);
- if(k>='1'&&k<='6')loadScene((+k-1)*12);
+ if(k>='1'&&k<='6')loadScene((+k-1)*20);
 });
 // ---------- screenshot staging (real game states) ----------
 if(SHOT){
  // one consistent story: scene score is this scene only (100 + 25 per
  // streak step), earlier chapters proven in the strip
- const conf={'1':[0,4,475,3,118,0],'2':[24,5,650,4,96,24],'3':[36,4,450,2,132,36],'4':[48,6,850,5,74,48]}[SHOT]||[0,4,475,3,118,0];
+ const conf={'1':[0,4,475,3,118,0],'2':[40,5,650,4,96,40],'3':[60,4,450,2,132,60],'4':[80,6,850,5,74,80]}[SHOT]||[0,4,475,3,118,0];
  loadScene(conf[0]);score=conf[2];streak=conf[3];timeLeft=conf[4];
  cleared=new Set([...Array(conf[5]).keys()]);
  scene.diffs.slice(0,conf[1]).forEach(d=>d.found=true);
