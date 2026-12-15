@@ -4,7 +4,9 @@ Spot-the-difference investigation for make.fun: the tide passed through
 each scene and quietly changed ten things. 120 scenes, 6 chapters, 1,200 fair
 differences. Wrong clicks raise the water and cost 8 seconds; a compass
 hint circles one change, a 2.2x loupe inspects either picture, and every
-proven change is named in the evidence log.
+proven change is named in the evidence log. Each chapter tightens the
+tide clock and cuts the hints (170s/3 hints down to 120s/1), progress
+and cleared scenes persist, and the game resumes where you left off.
 
 Run locally: `node serve.ts`, then open http://localhost:8080
 

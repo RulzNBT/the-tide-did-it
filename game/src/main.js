@@ -2,96 +2,34 @@
 // the tide passed through each scene and quietly changed ten things.
 // 6 chapters x 20 scenes = 120 scenes, 10 fair differences each = 1,200.
 // Click either picture. Wrong clicks raise the water and cost 8 seconds.
+import { CHAPTERS, makeScene, diffPos, rng } from './scenes.js';
 const cv=document.getElementById('game');let ctx=cv.getContext('2d');
 const W=1280,H=720;let DPR=1;
 function fit(){DPR=Math.min(devicePixelRatio||1,2);cv.width=W*DPR;cv.height=H*DPR;}
 fit();addEventListener('resize',fit);
 const qs=new URLSearchParams(location.search);
 const SHOT=qs.get('shot');
-function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-const pick=(r,arr)=>arr[Math.floor(r()*arr.length)];
-const CHAPTERS=[
- {name:'Harbor Dawn',scenes:['The Fish Market Pier','Gull Rock Landing','The Net-Menders Yard','Lantern Quay at Dawn','The Crab Pots','Sail Loft Row','The Tide Bell Steps','Herring Smoke Alley','The Oyster Beds','Compass Rose Corner','The Rope Walk','Mackerel Row at First Light','The Salt Store Steps','Low Tide at Gull Pier','The Chart Seller Stall','Anchor Chain Corner','The Morning Catch Scales','Beacon Keeper Cottage','The Net Loft Window','Harbor Master Door'],sky:['#f7c873','#f2a65a','#7fb5b5'],far:'#5b7f8c',ground:'#8a5a3b',water:'#2e7f86',accent:'#ffd166',props:['boat','lantern','crate','barrel','flag','gull','sign','cat','bucket','rope','fish','lamp'],signs:['FISH','PIER 9','OPEN','CRABS','TEA']},
- {name:'Night Market',scenes:['Lantern Row After Rain','The Noodle Stalls','Paper Umbrella Lane','The Sweet Sellers','Rain Barrel Corner','The Tea House Steps','Festival String Court','The Night Bazaar Gate','The Dumpling Steam Court','Moon Gate Alley','The Paper Kite Stall','Sesame Cake Corner','The Lantern Repair Bench','Ginger Soup Corner','The Ribbon Seller Row','Midnight Flower Stalls','The Paper Fan Court','Soy Sauce Alley','The Fortune Teller Tent','Steamed Bun Steps'],sky:['#2b2a5e','#4a3a78','#8a4a6b'],far:'#241f45',ground:'#4a3350',water:'#3a5a7c',accent:'#ffb703',props:['lantern','stall','sign','cat','plant','flag','crate','lamp','umbrella','bowl','bird','barrel'],signs:['NOODLES','LANTERN','OPEN','SWEETS','TEA']},
- {name:'Conservatory',scenes:['The Glasshouse at Noon','The Orchid Gallery','Fern Grotto','The Seed Library','Mist House Corner','The Butterfly Dome','Potting Bench Row','The Old Orangery','The Cactus Court','Rain Chain Terrace','The Moss Stair','Citrus House Nook','The Palm House Arcade','Water Lily Basin','The Herb Spiral','Glass Roof Rain','The Fern Collector Desk','Bamboo Screen Walk','The Pollinator Corner','Winter Garden Steps'],sky:['#a9dfba','#63b57e','#357a52'],far:'#24513a',ground:'#4c6b3a',water:'#4a9a8c',accent:'#ffe08a',props:['plant','bird','pot','sign','lamp','butterfly','crate','cat','flower','bench','flag','bucket'],signs:['ORCHIDS','FERNS','OPEN','SEEDS','MIST']},
- {name:'Night Train',scenes:['Platform Nine, Last Train','The Ticket Hall','Luggage Trolley Bay','The Station Cafe','Signal Box Steps','The Night Mail Van','Bench Row, Track Two','The Departures Board','The Clock Tower Steps','Parcel Office Window','The Velvet Waiting Room','Trackside Tea Trolley','The Porters Rest Bench','Signal Lamp Store','The Sleeper Car Window','Lost Property Office','The Dining Car Steps','Steam Cloud Platform','The Conductors Cabin','Midnight Post Sacks'],sky:['#1d2a4a','#31456e','#6b7fa3'],far:'#16203a',ground:'#3d3a4a',water:'#2a4a6b',accent:'#ffd166',props:['lamp','sign','crate','cat','clock','bench','flag','suitcase','plant','bird','lantern','barrel'],signs:['TRACK 9','TICKETS','DEPARTS','CAFE','LUGGAGE']},
- {name:'Coral Reef',scenes:['The Sunken Shell Market','Pearl Divers Reef','The Turtle Garden','Anchor Graveyard','Coral Arch Market','The Jellyfish Drift','Shell Collector Cove','The Sunken Chest','The Seahorse Nursery','Kelp Forest Gate','The Sand Dollar Bank','Octopus Reading Nook','The Starfish Steps','Eel Garden Gate','The Pearl Oyster Beds','Sunken Bell Tower','The Crab Market Stall','Anemone Alley','The Diver Trail Marker','Moon Jelly Lagoon'],sky:['#7fd4e8','#3a9ac4','#1668a0'],far:'#0f4a78',ground:'#e8d8a8',water:'#1a7fae',accent:'#ffb703',props:['fish','shell','coral','star','turtle','chest','plant','jelly','crab','sign','anchor','pearl'],signs:['SHELLS','PEARLS','OPEN','CORAL','TIDE']},
- {name:'Snow Village',scenes:['First Snow on Baker Street','The Cocoa Stall','Bookshop Corner','Sled Hill Steps','The Village Inn Yard','Pine Lantern Lane','The Frozen Fountain','Market Square in Snow','The Ice Skate Pond','Gingerbread Row','The Post Box Corner','Lantern Sled Depot','The Toboggan Repair Shed','Candlelit Book Nook','The Frozen Mill Wheel','Pine Cone Market','The Skating Teachers Bench','Snow Lantern Steps','The Winter Post Office','Hot Chestnut Corner'],sky:['#cfe4f5','#9fc2e0','#6b93b8'],far:'#5a7a9c',ground:'#eef4fa',water:'#7fb0cc',accent:'#e4572e',props:['tree','lamp','sign','cat','sled','crate','snowman','flag','plant','bird','barrel','lantern'],signs:['BAKERY','OPEN','COCOA','BOOKS','INN']},
-];
-const PALETTE=['#e4572e','#f2a65a','#ffd166','#7fc98f','#2e9a8c','#3a7bd5','#7b5ea7','#e86a92','#f4f1de','#8a5a3b'];
-const DIFF_KINDS=['colour','missing','added','moved','resized','sign','flipped'];
-// A flip is only fair on a prop whose silhouette visibly turns; a repaint
-// only counts where the main colour covers a large part of the prop.
-const FLIPPABLE=new Set(['boat','flag','gull','bird','cat','fish','stall','butterfly','sled','sign']);
-function colourDist(a,b){const x=parseInt(a.slice(1),16),y=parseInt(b.slice(1),16);
- return Math.hypot((x>>16)-(y>>16),((x>>8)&255)-((y>>8)&255),(x&255)-(y&255));}
-function makeScene(chapter,variant){
- const ch=CHAPTERS[chapter],r=rng(1000+chapter*97+variant*131);
- const objs=[];const cols=6,rows=4,rowScale=[0.66,0.8,0.94,1.08];
- // organic staging, not a shelf grid: staggered rows, wide jitter and
- // scale spread; prop types come from a shuffled double bag so every
- // scene shows the chapter's full cast exactly twice (signs included)
- const bag=[...ch.props,...ch.props];
- for(let i=bag.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
- const rowShift=[0.012,-0.03,0.026,-0.014];
- for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
-  const x=Math.min(0.94,Math.max(0.06,0.088+col*0.166+rowShift[row]+(r()-0.5)*0.064));
-  const y=0.232+row*0.19+(r()-0.5)*0.052;
-  objs.push({type:bag[row*cols+col],x,y,row,s:rowScale[row]*(0.87+r()*0.32),c:pick(r,PALETTE),c2:pick(r,PALETTE),flip:r()<0.5,sign:pick(r,ch.signs),seed:Math.floor(r()*1e6)});
- }
- // 10 fair diffs on distinct objects, every kind guaranteed visible
- const idx=[...objs.keys()];for(let i=idx.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}
- const KINDS10=['colour','missing','added','moved','resized','sign','flipped','colour','missing','moved'];
- const used=new Set();
- const diffs=KINDS10.map((kind0,k)=>{
-  let kind=kind0;
-  // pick an object that can actually show this kind of change
-  let oi=idx.find(i=>!used.has(i)&&(kind!=='sign'||objs[i].type==='sign')
-    &&(kind!=='flipped'||(FLIPPABLE.has(objs[i].type)&&(!['butterfly','stall'].includes(objs[i].type)||colourDist(objs[i].c,objs[i].c2)>80)))
-    &&(kind!=='colour'||PALETTE.some(c=>colourDist(c,objs[i].c)>190)));
-  if(oi===undefined){oi=idx.find(i=>!used.has(i));kind='resized';} // never fall back to a possibly low-contrast colour change
-  used.add(oi);const o=objs[oi];
-  if(o.type==='sign'&&kind!=='missing'&&kind!=='added')kind='sign';
-  const d={oi,kind,x:o.x,y:o.y,r:0.055,found:false,label:''};
-  if(kind==='colour'){const far=PALETTE.filter(c=>colourDist(c,o.c)>190);
-   d.to=pick(r,far.length?far:PALETTE.filter(c=>c!==o.c));d.label=`${cap(o.type)} repainted`;}
-  if(kind==='missing')d.label=`${cap(o.type)} washed away`;
-  if(kind==='added'||kind==='moved'){
-   // step into the wider gap: a bigger, clearer displacement that does
-   // not shove the prop into its neighbour
-   let lg=9,rg=9;objs.forEach((q,qi)=>{if(qi!==oi&&q.row===o.row){
-    if(q.x<o.x)lg=Math.min(lg,o.x-q.x);else rg=Math.min(rg,q.x-o.x);}});
-   let sgn=lg<rg?1:-1;if(o.x>0.85)sgn=-1;if(o.x<0.15)sgn=1;
-   d.dx=sgn*0.065;d.dy=kind==='added'?0.05:-0.045;
-   d.label=kind==='added'?`Extra ${o.type} left by the tide`:`${cap(o.type)} shifted`;}
-  if(kind==='resized')d.label=`${cap(o.type)} swelled with seawater`;
-  if(kind==='sign'){d.to=pick(r,ch.signs.filter(s=>s!==o.sign));d.label=`Sign now reads ${d.to}`;}
-  if(kind==='flipped')d.label=`${cap(o.type)} turned around`;
-  return d;
- });
- // guarantee one readable sign-text change per scene
- if(!diffs.some(d=>d.kind==='sign')){
-  let d=diffs.find(d=>objs[d.oi].type==='sign');
-  if(!d){const si=objs.findIndex(o=>o.type==='sign'&&!diffs.some(x=>x.oi===objs.indexOf(o)));
-   if(si>=0){d=diffs[diffs.length-1];d.oi=si;d.x=objs[si].x;d.y=objs[si].y;delete d.dx;delete d.dy;}}
-  if(d){const o=objs[d.oi];d.kind='sign';delete d.dx;delete d.dy;
-   d.to=pick(r,ch.signs.filter(x=>x!==o.sign));d.label=`Sign now reads ${d.to}`;}}
- return {chapter,variant,ch,objs,diffs,name:ch.scenes[variant]};
-}
-// Where a difference sits in each picture: the changed spot in the second
-// picture (moved/extra copy), the same spot in the first.
-function diffPos(d,side){return side===1&&(d.kind==='moved'||d.kind==='added')
- ?{x:d.x+d.dx,y:d.y+d.dy}:{x:d.x,y:d.y};}
-const cap=s=>s[0].toUpperCase()+s.slice(1);
 // ---------- state ----------
-let sceneIdx=0,scene=makeScene(0,0),score=0,streak=0,wrong=0,timeLeft=150,playing=true,paused=false,muted=false;
-let hints=3,loupe=false,mouse={x:640,y:360},aim={x:0.3,y:0.45,panel:0},hintMark=null,toast='',toastT=0,shake=0,splashes=[],won=false;
+let sceneIdx=0,scene=makeScene(0,0),score=0,streak=0,wrong=0,timeLeft=150,playing=true,paused=false;
+let muted=localStorage.getItem('tide-muted')==='1';
+let hints=3,sceneTime=170,loupe=false,mouse={x:640,y:360},aim={x:0.3,y:0.45,panel:0},hintMark=null,toast='',toastT=0,shake=0,splashes=[],won=false;
+// sets raise the difficulty: each chapter gives less tide-clock time
+// and fewer compass hints than the one before (170s/3 down to 120s/1)
+const chapterClock=ch=>170-ch*10, chapterHints=ch=>ch<2?3:ch<4?2:1;
+// the keyboard crosshair appears only once the keyboard is used, and the
+// loupe then follows the aim instead of a mouse that may not exist
+let aimVisible=false,lastTickSec=150;
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const setStatus=s=>{document.getElementById('status').textContent=s;};
 let cleared=new Set(JSON.parse(localStorage.getItem('tide-cleared-v3')||'[]'));
 const foundCount=()=>scene.diffs.filter(d=>d.found).length;
 const TOTAL_SCENES=120;
 function loadScene(i){sceneIdx=((i%TOTAL_SCENES)+TOTAL_SCENES)%TOTAL_SCENES;scene=makeScene(Math.floor(sceneIdx/20),sceneIdx%20);
- timeLeft=150;wrong=0;streak=0;score=0;hints=3;hintMark=null;won=false;playing=true;paused=false;
- toast=`Scene ${sceneIdx+1} of 120 — ten changes hide here`;toastT=3;}
+ sceneTime=chapterClock(scene.chapter);timeLeft=sceneTime;lastTickSec=sceneTime;
+ wrong=0;streak=0;score=0;hints=chapterHints(scene.chapter);hintMark=null;won=false;playing=true;paused=false;
+ if(!SHOT)localStorage.setItem('tide-scene-v3',String(sceneIdx));
+ toast=`Scene ${sceneIdx+1} of 120 — ten changes hide here`;toastT=3;
+ setStatus(`${scene.ch.name}: ${scene.name}. Scene ${sceneIdx+1} of 120, ten changes hidden.`);}
 // ---------- audio ----------
 let AC=null;function beep(f,d=0.12,type='sine',g=0.05){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
  const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;
@@ -293,9 +231,13 @@ function drawProp(o,x,y,s){
  case 'cat':ell(0,10,22,14,c);circ(16,-6,12,c);tri(9,-20,10,12,c);tri(23,-20,10,12,c);
   circ(13,-8,2.2,dark);circ(21,-8,2.2,dark);ctx.strokeStyle=c;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-20,12);ctx.quadraticCurveTo(-36,2,-32,-18);ctx.stroke();
   ctx.strokeStyle=dark;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(-32,-18);ctx.lineTo(-28,-24);ctx.stroke();break;
- case 'sign':line(0,28,0,-4,dark,4);rr(-42,-38,84,34,4);F(c);rr(-42,-38,84,34,4);ctx.stroke();
+ case 'sign':line(0,28,0,-4,dark,4);rr(-48,-40,96,36,4);F(c);rr(-48,-40,96,36,4);ctx.stroke();
   ctx.save();if(o.flip)ctx.scale(-1,1);
-  txt(o.sign,0,-20,o.sign.length<=4?17:o.sign.length===5?16:o.sign.length===6?15:14,'#fff8e7','center',800,'Georgia,serif');
+  // ink follows the board: white text on a cream/yellow board was
+  // unreadable on 105 of 240 signs, including sign differences
+  const bn=parseInt(c.slice(1),16),lum=(0.2126*(bn>>16)+0.7152*(bn>>8&255)+0.0722*(bn&255))/255;
+  txt(o.sign,0,-21,o.sign.length<=4?19:o.sign.length===5?18:o.sign.length===6?17:16,
+   lum>0.5?'#1d2a24':'#fff8e7','center',800,'Georgia,serif');
   ctx.restore();break;
  case 'lamp':line(0,28,0,-26,c,5);ctx.beginPath();ctx.moveTo(-15,-24);ctx.lineTo(15,-24);ctx.lineTo(9,-42);ctx.lineTo(-9,-42);ctx.closePath();F(c);
   circ(0,-15,11,'#ffe9a8');circ(0,-15,21,'rgba(255,233,168,0.25)');rr(-11,26,22,6,2);F(c);break;
@@ -368,14 +310,28 @@ const PANELS=[{x:26,y:118,w:602,h:452},{x:652,y:118,w:602,h:452}];
 // the blit keeps the same picture at full frame rate (and the loupe
 // magnifies a 2x raster instead of repainting a third panel).
 const panelCache={key:'',imgs:[null,null]};
+// keep every prop inside its picture: edge props (wide sign boards
+// especially) were clipped by the panel frame in 22 differences
+function clampX(p,fx,o){const hw=46*Math.max(o.s*0.92,o.type==='sign'?0.66:0);
+ return Math.max(p.x+hw+2,Math.min(p.x+p.w-hw-2,p.x+fx*p.w));}
 function paintPanel(p,side){
  drawBG(p.x,p.y,p.w,p.h,scene,side);
  // tiered decks: every row of props stands on a plank shelf, back rows
  // smaller — a staged diorama instead of icons floating in a grid
  // each prop stands on its own worn plank/stone pad at its own height —
  // staged ground, not four continuous shelf lines
- scene.objs.forEach(o=>{const px=p.x+o.x*p.w,sy=p.y+o.y*p.h+27*o.s;
-  const pw=(74+(o.seed%44))*o.s;
+ const diffByObj={};scene.diffs.forEach(d=>diffByObj[d.oi]=d);
+ // a prop's pad belongs to the prop: it shifts with a moved prop, an
+ // extra copy stands on its own pad, and a washed-away prop takes its
+ // pad with it — an empty pad left behind gave missing diffs away
+ const pads=[];
+ scene.objs.forEach((o,i)=>{const d=diffByObj[i];
+  if(side===1&&d&&d.kind==='missing')return;
+  if(side===1&&d&&d.kind==='moved')pads.push({o,x:o.x+d.dx,y:o.y+d.dy,k:1});
+  else pads.push({o,x:o.x,y:o.y,k:side===1&&d&&d.kind==='resized'?1.28:1});
+  if(side===1&&d&&d.kind==='added')pads.push({o,x:o.x+d.dx,y:o.y+d.dy,k:0.85});});
+ pads.forEach(({o,x,y,k})=>{const px=clampX(p,x,o),sy=p.y+y*p.h+27*o.s*k;
+  const pw=(74+(o.seed%44))*o.s*k;
   ctx.fillStyle='rgba(0,0,0,0.20)';rr(px-pw/2,sy+6,pw,7,3);ctx.fill();
   const pg=ctx.createLinearGradient(0,sy,0,sy+9);
   pg.addColorStop(0,shade(scene.ch.ground,1.22));pg.addColorStop(1,shade(scene.ch.ground,0.7));
@@ -389,7 +345,6 @@ function paintPanel(p,side){
   ctx.fillRect(px-pw/2+8,sy+9,5,foot-sy-9);ctx.fillRect(px+pw/2-13,sy+9,5,foot-sy-9);
   ctx.globalAlpha=0.16;ctx.fillStyle='#0a1c22';
   ctx.beginPath();ctx.ellipse(px,foot+3,pw*0.42,4,0,0,7);ctx.fill();ctx.globalAlpha=1;});
- const diffByObj={};scene.diffs.forEach(d=>diffByObj[d.oi]=d);
  scene.objs.forEach((o,i)=>{
   const d=diffByObj[i];let oo=o,dx=0,dy=0,skip=false,extra=false;
   if(side===1&&d){
@@ -401,9 +356,11 @@ function paintPanel(p,side){
    if(d.kind==='resized')oo={...o,s:o.s*((o.x<0.12||o.x>0.88)?1.32:1.45)};
    if(d.kind==='flipped')oo={...o,flip:!o.flip};
   }
-  const px=p.x+(o.x+dx)*p.w,py=p.y+(o.y+dy)*p.h,s=o.s*(oo.s/o.s)*0.92;
+  const px=clampX(p,o.x+dx,o),py=p.y+(o.y+dy)*p.h;
+  // signs never shrink below readable: back-row sign text was 7.5px
+  let s=o.s*(oo.s/o.s)*0.92;if(o.type==='sign')s=Math.max(s,0.66);
   if(!skip)drawProp(oo,px,py,s);
-  if(extra)drawProp(o,p.x+(o.x+d.dx)*p.w,p.y+(o.y+d.dy)*p.h,s*0.85);
+  if(extra)drawProp(o,clampX(p,o.x+d.dx,o),p.y+(o.y+d.dy)*p.h,s*0.85);
  });
  // dappled painted light over the props: seeded, identical both panels,
  // faint enough that no difference is hidden or faked by it
@@ -457,12 +414,19 @@ function drawPanel(p,side){
  ctx.drawImage(panelImg(p,side),p.x,p.y,p.w,p.h);
  // found markers on BOTH panels
  scene.diffs.forEach((d,i)=>{if(!d.found)return;
-  const dp=diffPos(d,side),mx=p.x+dp.x*p.w,my=p.y+dp.y*p.h;
-  ctx.strokeStyle='#ffd166';ctx.lineWidth=5;ctx.beginPath();ctx.arc(mx,my,40,0,7);ctx.stroke();
-  ctx.strokeStyle='rgba(255,209,102,0.35)';ctx.lineWidth=11;ctx.beginPath();ctx.arc(mx,my,40,0,7);ctx.stroke();
-  circ(mx+30,my-30,13,'#2e9a5b');txt('✓',mx+30,my-29,15,'#fff');
-  circ(mx-32,my-32,11,'#0a2e3a');txt(String(i+1),mx-32,my-31,11,'#ffd166');});
- if(hintMark&&side===1){const mx=p.x+hintMark.x*p.w,my=p.y+hintMark.y*p.h;
+  const o=scene.objs[d.oi],dp=diffPos(d,side);
+  const mx=clampX(p,dp.x,o),my=p.y+dp.y*p.h;
+  // ring fits the prop and badges sit outside it: a fixed 40px ring
+  // with badges on the diagonal covered the sign text it was proving
+  const mr=Math.max(27,Math.min(45,50*Math.max(o.s*0.92,o.type==='sign'?0.66:0)));
+  ctx.strokeStyle='rgba(255,209,102,0.35)';ctx.lineWidth=10;ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.stroke();
+  ctx.strokeStyle='#ffd166';ctx.lineWidth=4.5;ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.stroke();
+  const bx2=Math.min(p.x+p.w-13,mx+mr+8),bx1=Math.max(p.x+12,mx-mr-8);
+  circ(bx2,my-mr*0.66,11,'#2e9a5b');txt('✓',bx2,my-mr*0.66+1,13,'#fff');
+  circ(bx1,my-mr*0.66,10,'#0a2e3a');txt(String(i+1),bx1,my-mr*0.66+1,11,'#ffd166');});
+ if(hintMark&&side===1){
+  const mx=Math.max(p.x+60,Math.min(p.x+p.w-60,p.x+hintMark.x*p.w));
+  const my=Math.max(p.y+60,Math.min(p.y+p.h-60,p.y+hintMark.y*p.h));
   ctx.strokeStyle='#ff5d5d';ctx.lineWidth=4;ctx.setLineDash([10,8]);
   ctx.beginPath();ctx.arc(mx,my,58,0,7);ctx.stroke();ctx.setLineDash([]);
   const lx=Math.max(p.x+70,Math.min(p.x+p.w-70,mx));
@@ -482,7 +446,7 @@ function draw(){
  txt('THE TIDE DID IT',26,30,30,'#ffe9a8','left',800);
  txt('one wave later · spot the ten changes',28,58,15,'#9fd4d8','left',600,'Georgia,serif');
  txt(`Chapter ${scene.chapter+1} · ${scene.ch.name}`,640,28,21,'#ffffff');
- txt(`${scene.name} · Scene ${sceneIdx+1} of 120`,640,54,15,'#9fd4d8');
+ txt(`${scene.name} · Scene ${sceneIdx+1} of 120 · ${fmtTime(sceneTime)} clock`,640,54,15,'#9fd4d8');
  const left=10-foundCount();
  txt(`${left} STILL HIDDEN`,1032,30,26,left?'#ffd166':'#7fe0a8','right',800);
  txt(`${foundCount()} of 10 found`,1032,58,15,'#cfe8ea','right');
@@ -490,7 +454,7 @@ function draw(){
  txt(streak>1?`streak ×${streak}`:'',1254,58,15,'#ffd166','right');
  // tide clock bar
  rr(26,76,1228,26,13);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fill();
- const frac=Math.max(0,timeLeft/150);
+ const frac=Math.max(0,timeLeft/sceneTime);
  rr(26,76,1228*frac,26,13);const tg=ctx.createLinearGradient(26,0,1254,0);
  tg.addColorStop(0,'#2e9a8c');tg.addColorStop(1,frac<0.25?'#e4572e':'#3a9ac4');ctx.fillStyle=tg;ctx.fill();
  txt(`🌊 TIDE CLOCK ${fmtTime(timeLeft)} · wrong click −8s · compass hint −10s${wrong?` · ${wrong} wrong so far`:''}`,640,90,16,'#ffffff');
@@ -499,7 +463,7 @@ function draw(){
  splashes.forEach(s=>{ctx.strokeStyle=`rgba(160,220,255,${s.a})`;ctx.lineWidth=3;
   ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.stroke();});
  // keyboard aim
- if(!SHOT){const p=PANELS[aim.panel],ax=p.x+aim.x*p.w,ay=p.y+aim.y*p.h;
+ if(!SHOT&&aimVisible){const p=PANELS[aim.panel],ax=p.x+aim.x*p.w,ay=p.y+aim.y*p.h;
   ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;
   ctx.beginPath();ctx.arc(ax,ay,17,0,7);ctx.stroke();
   line(ax-24,ay,ax-9,ay,'#fff',2);line(ax+9,ay,ax+24,ay,'#fff',2);
@@ -508,12 +472,12 @@ function draw(){
  const found=scene.diffs.filter(d=>d.found);
  txt('EVIDENCE',26,592,14,'#ffd166','left',800);
  if(found.length){let fs=14;const widths=()=>found.map(d=>{ctx.font=`600 ${fs}px Georgia,serif`;
-   return ctx.measureText('✓ '+d.label).width+20;});
-  while(widths().reduce((a,b)=>a+b+8,112)>1254&&fs>10)fs-=1;
+   return ctx.measureText('✓ '+d.label).width+16;});
+  while(widths().reduce((a,b)=>a+b+6,112)>1254&&fs>10)fs-=1;
   let bx=112;found.forEach((d,i)=>{const wdt=widths()[i];
    rr(bx,578,wdt,28,14);ctx.fillStyle='rgba(46,154,92,0.25)';ctx.fill();
    ctx.strokeStyle='rgba(127,224,168,0.6)';ctx.lineWidth=1.4;ctx.stroke();
-   txt('✓ '+d.label,bx+wdt/2,593,fs,'#c9f2d8');bx+=wdt+8;});}
+   txt('✓ '+d.label,bx+wdt/2,593,fs,'#c9f2d8');bx+=wdt+6;});}
  else txt('click either picture where the tide changed something',112,592,15,'#9fd4d8','left',600);
  // chapter strip
  CHAPTERS.forEach((ch,i)=>{
@@ -527,7 +491,7 @@ function draw(){
  const btns=[['🧭 HINT ×'+hints+' · −10s [H]',982,158],['🔍 LOUPE '+(loupe?'ON':'[L]'),1148,106]];
  btns.forEach(([label,bx,bw])=>{rr(bx,618,bw,44,10);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fill();
   ctx.strokeStyle='rgba(255,209,102,0.7)';ctx.lineWidth=1.6;ctx.stroke();txt(label,bx+bw/2,641,13,'#ffe9a8');});
- txt('120 scenes · 6 chapters · 1,200 fair differences · click either picture · arrows + Enter aim · Tab switch picture · P pause · M mute',640,690,14,'#7fb5ba');
+ txt(`120 scenes · 6 chapters · 1,200 fair differences · click either picture · arrows + Enter aim · Tab switch picture · P pause · M sound ${muted?'off':'on'}`,640,690,14,'#7fb5ba');
  if(toastT>0&&toast){ctx.font='700 16px Georgia,serif';
   const tw=Math.min(760,ctx.measureText(toast).width+44);
   rr(640-tw/2,532,tw,32,16);ctx.fillStyle='rgba(6,34,43,0.92)';ctx.fill();
@@ -539,57 +503,77 @@ function draw(){
  if(playing&&timeLeft<=0&&!won)overlay('THE TIDE TOOK IT',`${foundCount()} of 10 proven before the water rose`,'Press R to retry this scene');
 }
 function drawLoupe(){
- const p=PANELS[mouse.x<640?0:1];
- if(mouse.x<p.x||mouse.x>p.x+p.w||mouse.y<p.y||mouse.y>p.y+p.h)return;
- const R=92,mx=Math.max(R+6,Math.min(W-R-6,mouse.x)),my=Math.max(R+36,Math.min(H-R-6,mouse.y));
+ // keyboard players get the loupe on their aim, mouse players on the cursor
+ const side=aimVisible?aim.panel:(mouse.x<640?0:1),p=PANELS[side];
+ const cx=aimVisible?p.x+aim.x*p.w:mouse.x,cy=aimVisible?p.y+aim.y*p.h:mouse.y;
+ if(cx<p.x||cx>p.x+p.w||cy<p.y||cy>p.y+p.h)return;
+ const R=92,mx=Math.max(R+6,Math.min(W-R-6,cx)),my=Math.max(R+36,Math.min(H-R-6,cy));
  ctx.save();ctx.beginPath();ctx.arc(mx,my,R,0,7);ctx.clip();
- ctx.translate(mx,my);ctx.scale(2.2,2.2);ctx.translate(-mouse.x,-mouse.y);
- drawPanel(p,mouse.x<640?0:1);ctx.restore();
+ ctx.translate(mx,my);ctx.scale(2.2,2.2);ctx.translate(-cx,-cy);
+ drawPanel(p,side);ctx.restore();
  ctx.strokeStyle='#ffd166';ctx.lineWidth=5;ctx.beginPath();ctx.arc(mx,my,R,0,7);ctx.stroke();
  rr(mx-74,my-R-30,148,26,13);ctx.fillStyle='rgba(6,34,43,0.92)';ctx.fill();txt('🔍 LOUPE 2.2×',mx,my-R-16,14,'#ffe9a8');
 }
 function overlay(title,sub,foot){
- ctx.fillStyle='rgba(4,24,32,0.72)';ctx.fillRect(0,0,W,H);
+ // near-opaque: at 0.72 the pictures stayed readable through PAUSED,
+ // so the clock could be stopped while still hunting differences
+ ctx.fillStyle='rgba(4,24,32,0.96)';ctx.fillRect(0,0,W,H);
  rr(340,250,600,210,20);ctx.fillStyle='#0a3542';ctx.fill();ctx.strokeStyle='#ffd166';ctx.lineWidth=3;ctx.stroke();
  txt(title,640,315,40,'#ffe9a8','center',800);txt(sub,640,362,18,'#cfe8ea');txt(foot,640,410,16,'#9fd4d8');
 }
 // ---------- interaction ----------
 function trySpot(panel,fx,fy,px,py){
  if(paused||won||timeLeft<=0)return;
- const d=scene.diffs.find(d=>!d.found&&[diffPos(d,0),diffPos(d,1)].some(q=>Math.hypot(q.x-fx,(q.y-fy)*1.3)<0.075));
+ // only the clicked picture counts: the empty spot a prop moved from
+ // (or where an extra copy is not) used to score as a find
+ const d=scene.diffs.find(d=>{if(d.found)return false;const q=diffPos(d,panel);
+  return Math.hypot(q.x-fx,(q.y-fy)*1.3)<0.075;});
  if(d){d.found=true;streak++;const gain=100+25*(streak-1);score+=gain;
-  if(hintMark&&Math.hypot(hintMark.x-d.x,hintMark.y-d.y)<0.2)hintMark=null;
+  const hp=diffPos(d,1);
+  if(hintMark&&Math.hypot(hintMark.x-hp.x,hintMark.y-hp.y)<0.2)hintMark=null;
   toast=`✓ ${d.label} +${gain}`;toastT=2.4;sfx.found();
-  document.getElementById('status').textContent=toast;
+  setStatus(`${toast}. ${10-foundCount()} still hidden.`);
   if(foundCount()===10){won=true;score+=Math.ceil(timeLeft)*5;cleared.add(sceneIdx);
-   localStorage.setItem('tide-cleared-v3',JSON.stringify([...cleared]));sfx.win();}
- }else{wrong++;streak=0;timeLeft=Math.max(0,timeLeft-8);shake=1;sfx.wrong();
+   localStorage.setItem('tide-cleared-v3',JSON.stringify([...cleared]));sfx.win();
+   setStatus(`Case proven. All ten changes found, score ${score}. Press Enter for the next scene.`);}
+ }else{wrong++;streak=0;timeLeft=Math.max(0,timeLeft-8);if(!reducedMotion)shake=1;sfx.wrong();
   splashes.push({x:px,y:py,r:6,a:0.9});
-  toast='🌊 Wrong — the water rises, −8 seconds';toastT=2;}
+  toast='🌊 Wrong — the water rises, −8 seconds';toastT=2;
+  setStatus(`Wrong. Minus 8 seconds, ${fmtTime(timeLeft)} left.`);}
 }
 function panelAt(x,y){for(let i=0;i<2;i++){const p=PANELS[i];
  if(x>=p.x&&x<=p.x+p.w&&y>=p.y&&y<=p.y+p.h)return{panel:i,fx:(x-p.x)/p.w,fy:(y-p.y)/p.h};}return null;}
 function toGame(e){const r=cv.getBoundingClientRect();
  return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};}
-cv.addEventListener('pointermove',e=>{mouse=toGame(e);});
-cv.addEventListener('pointerdown',e=>{const m=toGame(e);mouse=m;
- // chapter strip + buttons
- if(m.y>=618&&m.y<=662){for(let i=0;i<6;i++)if(m.x>=26+i*158&&m.x<=176+i*158){loadScene(i*20);return;}
+cv.addEventListener('pointermove',e=>{mouse=toGame(e);aimVisible=false;});
+cv.addEventListener('pointerdown',e=>{const m=toGame(e);mouse=m;aimVisible=false;cv.focus();
+ // chapter strip + buttons: a chapter opens at its first unproven scene
+ if(m.y>=618&&m.y<=662){for(let i=0;i<6;i++)if(m.x>=26+i*158&&m.x<=176+i*158){
+   const first=Array.from({length:20},(_,v)=>i*20+v).find(v=>!cleared.has(v));
+   loadScene(first===undefined?i*20:first);return;}
   if(m.x>=982&&m.x<=1140){useHint();return;}if(m.x>=1148&&m.x<=1254){loupe=!loupe;return;}}
  const hit=panelAt(m.x,m.y);if(hit){aim={x:hit.fx,y:hit.fy,panel:hit.panel};trySpot(hit.panel,hit.fx,hit.fy,m.x,m.y);}});
-function useHint(){if(hints<=0||paused||won){toast='No compass hints left this scene';toastT=2;return;}
+function useHint(){if(hints<=0||paused||won||timeLeft<=0){toast='No compass hints left this scene';toastT=2;return;}
  const left=scene.diffs.filter(d=>!d.found);if(!left.length)return;
  const d=left[Math.floor(Math.random()*left.length)];hints--;timeLeft=Math.max(0,timeLeft-10);
- hintMark={x:d.x,y:d.y};toast='🧭 The compass circles one change (−10s)';toastT=2.6;sfx.hint();}
+ // circle where the change is in the second picture, not where a
+ // moved prop used to stand
+ hintMark=diffPos(d,1);toast='🧭 The compass circles one change (−10s)';toastT=2.6;sfx.hint();
+ setStatus(`Compass hint used, ${hints} left, ${fmtTime(timeLeft)} on the tide clock.`);}
 addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();
- if(k==='p'){paused=!paused;return;}if(k==='m'){muted=!muted;toast=muted?'Muted':'Sound on';toastT=1.4;return;}
+ if(k==='p'){paused=!paused;setStatus(paused?'Paused. Press P to resume.':'Resumed.');return;}
+ if(k==='m'){muted=!muted;localStorage.setItem('tide-muted',muted?'1':'0');
+  toast=muted?'Sound off':'Sound on';toastT=1.4;return;}
  if(k==='h'){useHint();return;}if(k==='l'){loupe=!loupe;return;}
  if(k==='r'){loadScene(sceneIdx);return;}
- if(k==='tab'){e.preventDefault();aim.panel=1-aim.panel;return;}
+ if(k==='tab'){e.preventDefault();aimVisible=true;aim.panel=1-aim.panel;return;}
  if(k==='enter'){if(won){loadScene(sceneIdx+1);return;}
+  if(timeLeft<=0){loadScene(sceneIdx);return;}
+  aimVisible=true;
   const p=PANELS[aim.panel];trySpot(aim.panel,aim.x,aim.y,p.x+aim.x*p.w,p.y+aim.y*p.h);return;}
  const step=0.035;
+ if(k.startsWith('arrow')||['w','a','s','d'].includes(k))aimVisible=true;
  if(k==='arrowleft'||k==='a')aim.x=Math.max(0.02,aim.x-step);
  if(k==='arrowright'||k==='d')aim.x=Math.min(0.98,aim.x+step);
  if(k==='arrowup'||k==='w')aim.y=Math.max(0.03,aim.y-step);
@@ -600,7 +584,7 @@ addEventListener('keydown',e=>{
 if(SHOT){
  // one consistent story: scene score is this scene only (100 + 25 per
  // streak step), earlier chapters proven in the strip
- const conf={'1':[0,4,475,3,118,0],'2':[40,5,650,4,96,40],'3':[60,4,450,2,132,60],'4':[80,6,850,5,74,80]}[SHOT]||[0,4,475,3,118,0];
+ const conf={'1':[0,4,475,3,118,0],'2':[40,5,650,4,96,40],'3':[20,4,450,2,132,20],'4':[80,6,850,5,74,80]}[SHOT]||[0,4,475,3,118,0];
  loadScene(conf[0]);score=conf[2];streak=conf[3];timeLeft=conf[4];
  cleared=new Set([...Array(conf[5]).keys()]);
  scene.diffs.slice(0,conf[1]).forEach(d=>d.found=true);
@@ -616,9 +600,15 @@ if(SHOT){
   hintMark=diffPos(d,1);toast='🧭 The compass circles one change (−10s)';}
  draw();
 }else{
- loadScene(0);let last=performance.now();
+ // resume where the player left off; cleared scenes already persisted
+ loadScene(Math.min(119,Math.max(0,parseInt(localStorage.getItem('tide-scene-v3')||'0',10)||0)));
+ let last=performance.now();
  (function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
-  if(playing&&!paused&&!won&&timeLeft>0)timeLeft=Math.max(0,timeLeft-dt);
+  if(playing&&!paused&&!won&&timeLeft>0){timeLeft=Math.max(0,timeLeft-dt);
+   const sec=Math.ceil(timeLeft);
+   if(sec!==lastTickSec){lastTickSec=sec;
+    if(sec<=10&&sec>0)beep(1175,0.07,'sine',0.03);
+    if(sec===0)setStatus(`The tide took it. ${foundCount()} of 10 proven. Press R to retry.`);}}
   if(toastT>0)toastT-=dt;if(shake>0)shake=Math.max(0,shake-dt*3);
   splashes=splashes.filter(s=>(s.r+=dt*90,s.a-=dt*1.6,s.a>0));
   draw();requestAnimationFrame(loop);})(last);
