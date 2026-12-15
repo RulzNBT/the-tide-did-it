@@ -2,7 +2,7 @@
 // the tide passed through each scene and quietly changed ten things.
 // 6 chapters x 20 scenes = 120 scenes, 10 fair differences each = 1,200.
 // Click either picture. Wrong clicks raise the water and cost 8 seconds.
-const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+const cv=document.getElementById('game');let ctx=cv.getContext('2d');
 const W=1280,H=720;let DPR=1;
 function fit(){DPR=Math.min(devicePixelRatio||1,2);cv.width=W*DPR;cv.height=H*DPR;}
 fit();addEventListener('resize',fit);
@@ -11,10 +11,10 @@ const SHOT=qs.get('shot');
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const pick=(r,arr)=>arr[Math.floor(r()*arr.length)];
 const CHAPTERS=[
- {name:'Harbor Dawn',scenes:['The Fish Market Pier','Gull Rock Landing','The Net-Menders Yard','Lantern Quay at Dawn','The Crab Pots','Sail Loft Row','The Tide Bell Steps','Herring Smoke Alley','The Oyster Beds','Compass Rose Corner','The Rope Walk','Mackerel Row at First Light','The Salt Store Steps','Low Tide at Gull Pier','The Chart Seller Stall','Anchor Chain Corner','The Morning Catch Scales','Beacon Keeper Cottage','The Net Loft Window','Harbor Master Door'],sky:['#f7c873','#f2a65a','#7fb5b5'],far:'#5b7f8c',ground:'#8a5a3b',water:'#2e7f86',accent:'#ffd166',props:['boat','lantern','crate','barrel','flag','gull','sign','cat','bucket','rope','fish','lamp'],signs:['FRESH FISH','PIER 9','OPEN','CRABS','TEA']},
- {name:'Night Market',scenes:['Lantern Row After Rain','The Noodle Stalls','Paper Umbrella Lane','The Sweet Sellers','Rain Barrel Corner','The Tea House Steps','Festival String Court','The Night Bazaar Gate','The Dumpling Steam Court','Moon Gate Alley','The Paper Kite Stall','Sesame Cake Corner','The Lantern Repair Bench','Ginger Soup Corner','The Ribbon Seller Row','Midnight Flower Stalls','The Paper Fan Court','Soy Sauce Alley','The Fortune Teller Tent','Steamed Bun Steps'],sky:['#2b2a5e','#4a3a78','#8a4a6b'],far:'#241f45',ground:'#4a3350',water:'#3a5a7c',accent:'#ffb703',props:['lantern','stall','sign','cat','plant','flag','crate','lamp','umbrella','bowl','bird','barrel'],signs:['NOODLES','LANTERNS','OPEN','SWEETS','TEA HOUSE']},
- {name:'Conservatory',scenes:['The Glasshouse at Noon','The Orchid Gallery','Fern Grotto','The Seed Library','Mist House Corner','The Butterfly Dome','Potting Bench Row','The Old Orangery','The Cactus Court','Rain Chain Terrace','The Moss Stair','Citrus House Nook','The Palm House Arcade','Water Lily Basin','The Herb Spiral','Glass Roof Rain','The Fern Collector Desk','Bamboo Screen Walk','The Pollinator Corner','Winter Garden Steps'],sky:['#bfe8c9','#7fc98f','#3f7d5a'],far:'#2f5d46',ground:'#5d7a45',water:'#4a9a8c',accent:'#ffe08a',props:['plant','bird','pot','sign','lamp','butterfly','crate','cat','flower','bench','flag','bucket'],signs:['ORCHIDS','FERNS','OPEN','SEEDS','MIST']},
- {name:'Night Train',scenes:['Platform Nine, Last Train','The Ticket Hall','Luggage Trolley Bay','The Station Cafe','Signal Box Steps','The Night Mail Van','Bench Row, Track Two','The Departures Board','The Clock Tower Steps','Parcel Office Window','The Velvet Waiting Room','Trackside Tea Trolley','The Porters Rest Bench','Signal Lamp Store','The Sleeper Car Window','Lost Property Office','The Dining Car Steps','Steam Cloud Platform','The Conductors Cabin','Midnight Post Sacks'],sky:['#1d2a4a','#31456e','#6b7fa3'],far:'#16203a',ground:'#3d3a4a',water:'#2a4a6b',accent:'#ffd166',props:['lamp','sign','crate','cat','clock','bench','flag','suitcase','plant','bird','lantern','barrel'],signs:['PLATFORM 9','TICKETS','DEPARTS','CAFE','LUGGAGE']},
+ {name:'Harbor Dawn',scenes:['The Fish Market Pier','Gull Rock Landing','The Net-Menders Yard','Lantern Quay at Dawn','The Crab Pots','Sail Loft Row','The Tide Bell Steps','Herring Smoke Alley','The Oyster Beds','Compass Rose Corner','The Rope Walk','Mackerel Row at First Light','The Salt Store Steps','Low Tide at Gull Pier','The Chart Seller Stall','Anchor Chain Corner','The Morning Catch Scales','Beacon Keeper Cottage','The Net Loft Window','Harbor Master Door'],sky:['#f7c873','#f2a65a','#7fb5b5'],far:'#5b7f8c',ground:'#8a5a3b',water:'#2e7f86',accent:'#ffd166',props:['boat','lantern','crate','barrel','flag','gull','sign','cat','bucket','rope','fish','lamp'],signs:['FISH','PIER 9','OPEN','CRABS','TEA']},
+ {name:'Night Market',scenes:['Lantern Row After Rain','The Noodle Stalls','Paper Umbrella Lane','The Sweet Sellers','Rain Barrel Corner','The Tea House Steps','Festival String Court','The Night Bazaar Gate','The Dumpling Steam Court','Moon Gate Alley','The Paper Kite Stall','Sesame Cake Corner','The Lantern Repair Bench','Ginger Soup Corner','The Ribbon Seller Row','Midnight Flower Stalls','The Paper Fan Court','Soy Sauce Alley','The Fortune Teller Tent','Steamed Bun Steps'],sky:['#2b2a5e','#4a3a78','#8a4a6b'],far:'#241f45',ground:'#4a3350',water:'#3a5a7c',accent:'#ffb703',props:['lantern','stall','sign','cat','plant','flag','crate','lamp','umbrella','bowl','bird','barrel'],signs:['NOODLES','LANTERN','OPEN','SWEETS','TEA']},
+ {name:'Conservatory',scenes:['The Glasshouse at Noon','The Orchid Gallery','Fern Grotto','The Seed Library','Mist House Corner','The Butterfly Dome','Potting Bench Row','The Old Orangery','The Cactus Court','Rain Chain Terrace','The Moss Stair','Citrus House Nook','The Palm House Arcade','Water Lily Basin','The Herb Spiral','Glass Roof Rain','The Fern Collector Desk','Bamboo Screen Walk','The Pollinator Corner','Winter Garden Steps'],sky:['#a9dfba','#63b57e','#357a52'],far:'#24513a',ground:'#4c6b3a',water:'#4a9a8c',accent:'#ffe08a',props:['plant','bird','pot','sign','lamp','butterfly','crate','cat','flower','bench','flag','bucket'],signs:['ORCHIDS','FERNS','OPEN','SEEDS','MIST']},
+ {name:'Night Train',scenes:['Platform Nine, Last Train','The Ticket Hall','Luggage Trolley Bay','The Station Cafe','Signal Box Steps','The Night Mail Van','Bench Row, Track Two','The Departures Board','The Clock Tower Steps','Parcel Office Window','The Velvet Waiting Room','Trackside Tea Trolley','The Porters Rest Bench','Signal Lamp Store','The Sleeper Car Window','Lost Property Office','The Dining Car Steps','Steam Cloud Platform','The Conductors Cabin','Midnight Post Sacks'],sky:['#1d2a4a','#31456e','#6b7fa3'],far:'#16203a',ground:'#3d3a4a',water:'#2a4a6b',accent:'#ffd166',props:['lamp','sign','crate','cat','clock','bench','flag','suitcase','plant','bird','lantern','barrel'],signs:['TRACK 9','TICKETS','DEPARTS','CAFE','LUGGAGE']},
  {name:'Coral Reef',scenes:['The Sunken Shell Market','Pearl Divers Reef','The Turtle Garden','Anchor Graveyard','Coral Arch Market','The Jellyfish Drift','Shell Collector Cove','The Sunken Chest','The Seahorse Nursery','Kelp Forest Gate','The Sand Dollar Bank','Octopus Reading Nook','The Starfish Steps','Eel Garden Gate','The Pearl Oyster Beds','Sunken Bell Tower','The Crab Market Stall','Anemone Alley','The Diver Trail Marker','Moon Jelly Lagoon'],sky:['#7fd4e8','#3a9ac4','#1668a0'],far:'#0f4a78',ground:'#e8d8a8',water:'#1a7fae',accent:'#ffb703',props:['fish','shell','coral','star','turtle','chest','plant','jelly','crab','sign','anchor','pearl'],signs:['SHELLS','PEARLS','OPEN','CORAL','TIDE']},
  {name:'Snow Village',scenes:['First Snow on Baker Street','The Cocoa Stall','Bookshop Corner','Sled Hill Steps','The Village Inn Yard','Pine Lantern Lane','The Frozen Fountain','Market Square in Snow','The Ice Skate Pond','Gingerbread Row','The Post Box Corner','Lantern Sled Depot','The Toboggan Repair Shed','Candlelit Book Nook','The Frozen Mill Wheel','Pine Cone Market','The Skating Teachers Bench','Snow Lantern Steps','The Winter Post Office','Hot Chestnut Corner'],sky:['#cfe4f5','#9fc2e0','#6b93b8'],far:'#5a7a9c',ground:'#eef4fa',water:'#7fb0cc',accent:'#e4572e',props:['tree','lamp','sign','cat','sled','crate','snowman','flag','plant','bird','barrel','lantern'],signs:['BAKERY','OPEN','COCOA','BOOKS','INN']},
 ];
@@ -47,7 +47,7 @@ function makeScene(chapter,variant){
   let kind=kind0;
   // pick an object that can actually show this kind of change
   let oi=idx.find(i=>!used.has(i)&&(kind!=='sign'||objs[i].type==='sign')
-    &&(kind!=='flipped'||FLIPPABLE.has(objs[i].type))
+    &&(kind!=='flipped'||(FLIPPABLE.has(objs[i].type)&&(!['butterfly','stall'].includes(objs[i].type)||colourDist(objs[i].c,objs[i].c2)>80)))
     &&(kind!=='colour'||PALETTE.some(c=>colourDist(c,objs[i].c)>190)));
   if(oi===undefined){oi=idx.find(i=>!used.has(i));kind='resized';} // never fall back to a possibly low-contrast colour change
   used.add(oi);const o=objs[oi];
@@ -56,8 +56,14 @@ function makeScene(chapter,variant){
   if(kind==='colour'){const far=PALETTE.filter(c=>colourDist(c,o.c)>190);
    d.to=pick(r,far.length?far:PALETTE.filter(c=>c!==o.c));d.label=`${cap(o.type)} repainted`;}
   if(kind==='missing')d.label=`${cap(o.type)} washed away`;
-  if(kind==='added'){d.dx=o.x>0.82?-0.06:0.06;d.dy=0.035;d.label=`Extra ${o.type} left by the tide`;}
-  if(kind==='moved'){d.dx=(o.x>0.82?-1:o.x<0.18?1:(r()<0.5?-1:1))*0.055;d.dy=-0.035;d.label=`${cap(o.type)} shifted`;}
+  if(kind==='added'||kind==='moved'){
+   // step into the wider gap: a bigger, clearer displacement that does
+   // not shove the prop into its neighbour
+   let lg=9,rg=9;objs.forEach((q,qi)=>{if(qi!==oi&&q.row===o.row){
+    if(q.x<o.x)lg=Math.min(lg,o.x-q.x);else rg=Math.min(rg,q.x-o.x);}});
+   let sgn=lg<rg?1:-1;if(o.x>0.85)sgn=-1;if(o.x<0.15)sgn=1;
+   d.dx=sgn*0.065;d.dy=kind==='added'?0.05:-0.045;
+   d.label=kind==='added'?`Extra ${o.type} left by the tide`:`${cap(o.type)} shifted`;}
   if(kind==='resized')d.label=`${cap(o.type)} swelled with seawater`;
   if(kind==='sign'){d.to=pick(r,ch.signs.filter(s=>s!==o.sign));d.label=`Sign now reads ${d.to}`;}
   if(kind==='flipped')d.label=`${cap(o.type)} turned around`;
@@ -287,8 +293,10 @@ function drawProp(o,x,y,s){
  case 'cat':ell(0,10,22,14,c);circ(16,-6,12,c);tri(9,-20,10,12,c);tri(23,-20,10,12,c);
   circ(13,-8,2.2,dark);circ(21,-8,2.2,dark);ctx.strokeStyle=c;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-20,12);ctx.quadraticCurveTo(-36,2,-32,-18);ctx.stroke();
   ctx.strokeStyle=dark;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(-32,-18);ctx.lineTo(-28,-24);ctx.stroke();break;
- case 'sign':line(0,28,0,-6,dark,4);rr(-34,-34,68,30,4);F(c);rr(-34,-34,68,30,4);ctx.stroke();
-  ctx.save();if(o.flip)ctx.scale(-1,1);txt(o.sign,0,-19,o.sign.length>7?10:12.5,'#fff8e7','center',800,'Georgia,serif');ctx.restore();break;
+ case 'sign':line(0,28,0,-4,dark,4);rr(-42,-38,84,34,4);F(c);rr(-42,-38,84,34,4);ctx.stroke();
+  ctx.save();if(o.flip)ctx.scale(-1,1);
+  txt(o.sign,0,-20,o.sign.length<=4?17:o.sign.length===5?16:o.sign.length===6?15:14,'#fff8e7','center',800,'Georgia,serif');
+  ctx.restore();break;
  case 'lamp':line(0,28,0,-26,c,5);ctx.beginPath();ctx.moveTo(-15,-24);ctx.lineTo(15,-24);ctx.lineTo(9,-42);ctx.lineTo(-9,-42);ctx.closePath();F(c);
   circ(0,-15,11,'#ffe9a8');circ(0,-15,21,'rgba(255,233,168,0.25)');rr(-11,26,22,6,2);F(c);break;
  case 'bucket':ctx.beginPath();ctx.moveTo(-18,-14);ctx.lineTo(18,-14);ctx.lineTo(13,24);ctx.lineTo(-13,24);ctx.closePath();F(c);
@@ -324,7 +332,7 @@ function drawProp(o,x,y,s){
   const px=Math.cos(a)*rad,py=Math.sin(a)*rad;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();F(c);circ(0,0,5,c2);break;
  case 'turtle':ell(0,4,30,18,c);ctx.beginPath();ctx.ellipse(0,2,22,13,0,Math.PI,0);F(c2);
   circ(34,-2,9,c);circ(37,-5,2,dark);ell(-20,20,10,6,c);ell(18,20,10,6,c);break;
- case 'chest':rr(-30,-8,60,34,4);F('#8a5a3b');ctx.beginPath();ctx.arc(0,-8,30,Math.PI,0);ctx.closePath();F('#a06a42');
+ case 'chest':rr(-30,-8,60,34,4);F(c);ctx.beginPath();ctx.arc(0,-8,30,Math.PI,0);ctx.closePath();F(shade(c.startsWith('#')?c:'#8a5a3b',1.18));rr(-30,-8,60,7,3);F('#8a5a3b');
   rr(-6,-16,12,20,3);F('#ffd166');circ(0,-4,4,dark);circ(-16,-14,5,'#ffd166');circ(14,-18,5,'#ffd166');break;
  case 'jelly':ctx.beginPath();ctx.arc(0,-8,22,Math.PI,0);ctx.closePath();F(c);circ(-8,-16,4,'rgba(255,255,255,.7)');
   ctx.strokeStyle=c;ctx.lineWidth=4;[-14,-5,5,14].forEach(dx=>{ctx.beginPath();ctx.moveTo(dx,-6);ctx.quadraticCurveTo(dx+6,8,dx,26);ctx.stroke();});break;
@@ -333,7 +341,7 @@ function drawProp(o,x,y,s){
  case 'anchor':ctx.strokeStyle=c;ctx.lineWidth=7;ctx.beginPath();ctx.arc(0,-26,8,0,7);ctx.stroke();
   line(0,-18,0,24,c,7);line(-18,-8,18,-8,c,6);ctx.beginPath();ctx.arc(0,2,26,0.3,Math.PI-0.3);ctx.stroke();
   tri(-26,10,16,14,c);tri(26,10,16,14,c);break;
- case 'pearl':ctx.beginPath();ctx.arc(0,14,28,Math.PI,0);ctx.closePath();F(c2);circ(0,-2,13,'#fdf6ec');circ(-4,-7,4,'rgba(255,255,255,.95)');break;
+ case 'pearl':ctx.beginPath();ctx.arc(0,14,28,Math.PI,0);ctx.closePath();F(c);circ(0,-2,13,'#fdf6ec');circ(-4,-7,4,'rgba(255,255,255,.95)');break;
  case 'tree':tri(0,-6,54,64,c);tri(0,-30,40,48,shade(c.startsWith('#')?c:'#2f7d4f',1.12));rr(-5,22,10,12,2);F('#8a5a3b');
   circ(-12,-16,4,'#ffd166');circ(10,-26,4,'#e4572e');circ(4,-4,4,'#e86a92');circ(0,-52,5,'#ffd166');break;
  case 'sled':rr(-32,12,64,8,4);F(c);line(-24,20,-24,28,dark,3.4);line(24,20,24,28,dark,3.4);
@@ -354,10 +362,13 @@ function drawProp(o,x,y,s){
 }
 // ---------- panels ----------
 const PANELS=[{x:26,y:118,w:602,h:452},{x:652,y:118,w:602,h:452}];
-function drawPanel(p,side){
- ctx.save();rr(p.x-5,p.y-5,p.w+10,p.h+10,14);ctx.fillStyle='#0a2e3a';ctx.fill();
- ctx.strokeStyle='#ffd166';ctx.lineWidth=3;ctx.stroke();
- rr(p.x,p.y,p.w,p.h,10);ctx.clip();
+// The painted panel is static per scene: render it once to an offscreen
+// canvas at 2x and blit it each frame. Repainting ~800 brush strokes,
+// grain and hatching per panel per frame cost ~67ms/frame headless;
+// the blit keeps the same picture at full frame rate (and the loupe
+// magnifies a 2x raster instead of repainting a third panel).
+const panelCache={key:'',imgs:[null,null]};
+function paintPanel(p,side){
  drawBG(p.x,p.y,p.w,p.h,scene,side);
  // tiered decks: every row of props stands on a plank shelf, back rows
  // smaller — a staged diorama instead of icons floating in a grid
@@ -370,8 +381,14 @@ function drawPanel(p,side){
   pg.addColorStop(0,shade(scene.ch.ground,1.22));pg.addColorStop(1,shade(scene.ch.ground,0.7));
   ctx.fillStyle=pg;rr(px-pw/2,sy,pw,9,3);ctx.fill();
   ctx.fillStyle='rgba(255,255,255,0.22)';ctx.fillRect(px-pw/2+3,sy,pw-6,2);
-  ctx.fillStyle='rgba(0,0,0,0.25)';
-  ctx.fillRect(px-pw/2+8,sy+9,5,9);ctx.fillRect(px+pw/2-13,sy+9,5,9);});
+  // posts carry each pad down to the waterline — a tiered pier/trellis,
+  // not shelves floating in the sky; identical in both panels, drawn
+  // before the props so lower rows occlude them and no diff is hidden
+  const foot=p.y+p.h*0.93;
+  ctx.globalAlpha=0.34;ctx.fillStyle=scene.chapter===4?shade(scene.ch.far,1.25):shade(scene.ch.ground,0.5);
+  ctx.fillRect(px-pw/2+8,sy+9,5,foot-sy-9);ctx.fillRect(px+pw/2-13,sy+9,5,foot-sy-9);
+  ctx.globalAlpha=0.16;ctx.fillStyle='#0a1c22';
+  ctx.beginPath();ctx.ellipse(px,foot+3,pw*0.42,4,0,0,7);ctx.fill();ctx.globalAlpha=1;});
  const diffByObj={};scene.diffs.forEach(d=>diffByObj[d.oi]=d);
  scene.objs.forEach((o,i)=>{
   const d=diffByObj[i];let oo=o,dx=0,dy=0,skip=false,extra=false;
@@ -381,7 +398,7 @@ function drawPanel(p,side){
    if(d.kind==='missing')skip=true;
    if(d.kind==='added')extra=true;
    if(d.kind==='moved'){dx=d.dx;dy=d.dy;}
-   if(d.kind==='resized')oo={...o,s:o.s*1.45};
+   if(d.kind==='resized')oo={...o,s:o.s*((o.x<0.12||o.x>0.88)?1.32:1.45)};
    if(d.kind==='flipped')oo={...o,flip:!o.flip};
   }
   const px=p.x+(o.x+dx)*p.w,py=p.y+(o.y+dy)*p.h,s=o.s*(oo.s/o.s)*0.92;
@@ -418,6 +435,26 @@ function drawPanel(p,side){
  ctx.beginPath();ctx.ellipse(p.x+6,p.y+p.h+16,120,52,-0.25,0,7);ctx.fill();
  ctx.beginPath();ctx.ellipse(p.x+p.w-6,p.y+p.h+16,120,52,0.25,0,7);ctx.fill();
  ctx.globalAlpha=1;
+ // label chip
+ rr(p.x+14,p.y+12,side?196:150,30,8);ctx.fillStyle='rgba(6,34,43,0.88)';ctx.fill();
+ txt(side?'ONE WAVE LATER':'BEFORE THE TIDE',p.x+14+(side?98:75),p.y+28,14,'#ffe9a8');
+}
+function panelImg(p,side){
+ const key=sceneIdx+'';
+ if(panelCache.key!==key){panelCache.key=key;panelCache.imgs=[null,null];}
+ if(!panelCache.imgs[side]){
+  const c=document.createElement('canvas');c.width=p.w*2;c.height=p.h*2;
+  const main=ctx;ctx=c.getContext('2d');
+  ctx.scale(2,2);ctx.translate(-p.x,-p.y);
+  rr(p.x,p.y,p.w,p.h,10);ctx.clip();paintPanel(p,side);
+  ctx=main;panelCache.imgs[side]=c;}
+ return panelCache.imgs[side];
+}
+function drawPanel(p,side){
+ ctx.save();rr(p.x-5,p.y-5,p.w+10,p.h+10,14);ctx.fillStyle='#0a2e3a';ctx.fill();
+ ctx.strokeStyle='#ffd166';ctx.lineWidth=3;ctx.stroke();
+ rr(p.x,p.y,p.w,p.h,10);ctx.clip();
+ ctx.drawImage(panelImg(p,side),p.x,p.y,p.w,p.h);
  // found markers on BOTH panels
  scene.diffs.forEach((d,i)=>{if(!d.found)return;
   const dp=diffPos(d,side),mx=p.x+dp.x*p.w,my=p.y+dp.y*p.h;
@@ -432,9 +469,6 @@ function drawPanel(p,side){
   const ly=my<p.y+120?my+72:my-88;
   rr(lx-62,ly,124,26,13);ctx.fillStyle='rgba(90,16,16,0.92)';ctx.fill();
   txt('🧭 HINT −10s',lx,ly+14,14,'#ffd9d9');}
- // label chip
- rr(p.x+14,p.y+12,side?196:150,30,8);ctx.fillStyle='rgba(6,34,43,0.88)';ctx.fill();
- txt(side?'ONE WAVE LATER':'BEFORE THE TIDE',p.x+14+(side?98:75),p.y+28,14,'#ffe9a8');
  ctx.restore();
 }
 function fmtTime(s){s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
