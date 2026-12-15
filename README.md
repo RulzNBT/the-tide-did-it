@@ -9,3 +9,5 @@ proven change is named in the evidence log.
 Run locally: `node serve.ts`, then open http://localhost:8080
 
 Entry for the make.fun bounty "Make the best spot the difference game".
+
+![make.fun](https://make.fun/badge/best-spot-the-difference-game-20261215-0400.svg)
