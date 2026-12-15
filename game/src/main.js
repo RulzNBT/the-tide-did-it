@@ -95,9 +95,17 @@ const sfx={found(){beep(880,.15);setTimeout(()=>beep(1320,.2),70);},wrong(){beep
  win(){[660,880,1100,1320].forEach((f,i)=>setTimeout(()=>beep(f,.25),i*110));},hint(){beep(990,.15,'triangle');}};
 // ---------- drawing helpers ----------
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
-function circ(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();}
-function ell(x,y,rx,ry,c){ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,7);ctx.fill();}
-function tri(x,y,w,h,c){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x-w/2,y);ctx.lineTo(x+w/2,y);ctx.closePath();ctx.fill();}
+function shadeAny(col,f){let r,g,b;
+ if(col.startsWith('#')){const n=parseInt(col.slice(1),16);r=n>>16;g=n>>8&255;b=n&255;}
+ else{const m=col.match(/\d+/g);if(!m)return col;[r,g,b]=m.map(Number);}
+ const q=v=>Math.min(255,Math.max(0,Math.round(v*f)));return `rgb(${q(r)},${q(g)},${q(b)})`;}
+function paintFill(x,y,rad,c){if(c.startsWith('rgba')||rad<8){ctx.fillStyle=c;return;}
+ const g=ctx.createRadialGradient(x-rad*0.45,y-rad*0.55,rad*0.15,x,y,rad*1.25);
+ g.addColorStop(0,shadeAny(c,1.22));g.addColorStop(0.55,c);g.addColorStop(1,shadeAny(c,0.68));
+ ctx.fillStyle=g;}
+function circ(x,y,r,c){paintFill(x,y,r,c);ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();}
+function ell(x,y,rx,ry,c){paintFill(x,y,Math.max(rx,ry),c);ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,7);ctx.fill();}
+function tri(x,y,w,h,c){paintFill(x,y-h/2,Math.max(w,h)/2,c);ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x-w/2,y);ctx.lineTo(x+w/2,y);ctx.closePath();ctx.fill();}
 function line(x1,y1,x2,y2,c,w=2){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
 function txt(s,x,y,size,c,align='center',weight=700,font='Georgia,serif'){ctx.fillStyle=c;ctx.font=`${weight} ${size}px ${font}`;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(s,x,y);}
 function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;
@@ -123,7 +131,25 @@ function drawBG(x,y,w,h,sc,side){
   ctx.quadraticCurveTo(bx+Math.cos(ang)*len/2,by+Math.sin(ang)*len/2-4,bx+Math.cos(ang)*len,by+Math.sin(ang)*len);ctx.stroke();}
  for(let i=0;i<420;i++){ctx.fillStyle=tr()<0.5?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.05)';
   ctx.fillRect(x+tr()*w,y+tr()*h,2,2);}
+ // painted sky: broad horizontal brush bands, seeded identical
+ for(let i=0;i<52;i++){const by=y+tr()*h*0.62,bw2=w*(0.25+tr()*0.75),bx=x+tr()*w*0.5;
+  ctx.globalAlpha=0.05+tr()*0.07;ctx.fillStyle=wash[Math.floor(tr()*wash.length)];
+  ctx.beginPath();ctx.ellipse(bx+bw2/2,by,bw2/2,2.5+tr()*6,(tr()-0.5)*0.06,0,7);ctx.fill();}
+ ctx.globalAlpha=1;
  const r=rng(sc.chapter*31+sc.variant*7+5);
+ // three receding painted ridges behind the landmark layer: depth the
+ // flat silhouette never had, same seed in both panels
+ for(let layer=0;layer<3;layer++){const base=y+h*(0.5+layer*0.055),amp=h*(0.1-layer*0.022);
+  ctx.fillStyle=shadeAny(ch.far,1.55-layer*0.28);ctx.globalAlpha=0.34+layer*0.2;
+  ctx.beginPath();ctx.moveTo(x,base);
+  for(let i=0;i<=12;i++){const px=x+w*i/12;
+   ctx.quadraticCurveTo(px-w/24,base-amp*(0.4+((i*41+layer*17+sc.variant*3)%10)/9),px,base-amp*((i*29+layer*11)%7)/10);}
+  ctx.lineTo(x+w,y+h*0.64);ctx.lineTo(x,y+h*0.64);ctx.closePath();ctx.fill();}
+ ctx.globalAlpha=1;
+ // atmospheric haze band where land meets sky
+ const hz=ctx.createLinearGradient(0,y+h*0.42,0,y+h*0.66);
+ hz.addColorStop(0,'rgba(255,246,224,0)');hz.addColorStop(0.7,'rgba(255,246,224,0.20)');hz.addColorStop(1,'rgba(255,246,224,0)');
+ ctx.fillStyle=hz;ctx.fillRect(x,y+h*0.42,w,h*0.24);
  // sun / moon with halo
  const sx=x+w*(0.7+(sc.variant%4)*0.08),sy=y+h*(0.13+(sc.variant%3)*0.035);
  const halo=ctx.createRadialGradient(sx,sy,4,sx,sy,90);halo.addColorStop(0,'rgba(255,240,200,0.85)');halo.addColorStop(1,'rgba(255,240,200,0)');
@@ -153,7 +179,10 @@ function drawBG(x,y,w,h,sc,side){
   for(let k=0;k<26;k++){ctx.fillStyle=r()<0.7?'rgba(255,233,168,0.85)':'rgba(255,255,255,0.4)';
    ctx.fillRect(x+r()*w,y+h*(0.4+r()*0.18),5,7);}
  } else if(sc.chapter===3){ // night train: long train with lit windows + canopy
-  const ty=y+h*0.34;ctx.fillStyle=shade(ch.far,1.5);ctx.fillRect(x+6,ty,w-12,h*0.24);
+  const ty=y+h*0.34;const tgr=ctx.createLinearGradient(0,ty,0,ty+h*0.24);
+  tgr.addColorStop(0,shadeAny(ch.far,1.9));tgr.addColorStop(0.5,shadeAny(ch.far,1.45));tgr.addColorStop(1,shadeAny(ch.far,0.9));
+  ctx.fillStyle=tgr;ctx.fillRect(x+6,ty,w-12,h*0.24);
+  ctx.fillStyle='rgba(255,240,205,0.16)';ctx.fillRect(x+6,ty,w-12,h*0.035);
   ctx.fillStyle=ch.accent;ctx.fillRect(x+6,ty+h*0.17,w-12,5);
   for(let k=0;k<9;k++){ctx.fillStyle=k%3?'rgba(255,233,168,0.95)':'rgba(180,210,240,0.8)';
    ctx.fillRect(x+w*(0.05+k*0.105),ty+h*0.045,w*0.07,h*0.09);}
@@ -164,7 +193,11 @@ function drawBG(x,y,w,h,sc,side){
   for(let k=0;k<26;k++){ctx.fillStyle=r()<0.7?'rgba(255,209,102,0.9)':'rgba(255,255,255,0.35)';
    ctx.fillRect(x+r()*w,y+h*(0.44+r()*0.15),5,7);}
   for(let i2=0;i2<5;i2++){const bx=x+w*(0.04+i2*0.2),bw=w*0.16,bh=h*(0.2+((i2*29+sc.chapter*7)%5)*0.022),by=y+h*0.62-bh;
-   ctx.fillStyle=shade(ch.far,1.25+((i2%3)*0.12));ctx.fillRect(bx,by,bw,bh);
+   const hg=ctx.createLinearGradient(bx,by,bx+bw,by+bh);
+   hg.addColorStop(0,shadeAny(ch.far,1.5+((i2%3)*0.12)));hg.addColorStop(1,shadeAny(ch.far,0.95));
+   ctx.fillStyle=hg;ctx.fillRect(bx,by,bw,bh);
+   ctx.fillStyle='rgba(255,240,205,0.14)';ctx.fillRect(bx,by,bw*0.3,bh);
+   ctx.fillStyle='rgba(10,16,24,0.18)';ctx.fillRect(bx+bw*0.78,by,bw*0.22,bh);
    tri(bx+bw/2,by+4,bw*1.14,bh*0.34,sc.chapter===5?'#fdfdff':shade(ch.accent,0.72));
    ctx.fillStyle='rgba(255,233,168,0.92)';
    for(let wy=0;wy<2;wy++)for(let wx=0;wx<2;wx++)ctx.fillRect(bx+bw*(0.16+wx*0.44),by+bh*(0.3+wy*0.34),bw*0.24,bh*0.2);
@@ -191,10 +224,20 @@ function drawBG(x,y,w,h,sc,side){
  // plank / stone texture
  ctx.fillStyle='rgba(0,0,0,0.10)';
  for(let i=0;i<40;i++)ctx.fillRect(x+r()*w,gy+r()*h*0.36,14+r()*26,3);
+ // painted ground: perspective strokes converging to a vanishing point,
+ // worn light patches and puddle glints, seeded identical
+ for(let i=0;i<64;i++){const gx=x+r()*w,gyy=gy+r()*h*0.36,len=18+r()*54;
+  ctx.strokeStyle=r()<0.55?'rgba(255,240,205,0.10)':'rgba(20,14,8,0.12)';
+  ctx.lineWidth=2+r()*4;ctx.beginPath();ctx.moveTo(gx,gyy);
+  ctx.lineTo(gx+(gx-(x+w/2))*0.12+len,gyy+3+r()*5);ctx.stroke();}
+ for(let i=0;i<10;i++){const px=x+r()*w,py=gy+h*(0.06+r()*0.28);
+  ell(px,py,16+r()*38,3+r()*5,'rgba(255,244,214,0.16)');}
  // water strip at bottom with wave crests (the tide)
  const wy=y+h*0.93;ctx.fillStyle=ch.water;ctx.globalAlpha=0.9;ctx.fillRect(x,wy,w,h*0.07);ctx.globalAlpha=1;
  ctx.strokeStyle='rgba(255,255,255,0.75)';ctx.lineWidth=2;ctx.beginPath();
  for(let px=0;px<=w;px+=8){const py=wy+3+Math.sin(px/26+side)*2.5;px===0?ctx.moveTo(x+px,py):ctx.lineTo(x+px,py);}ctx.stroke();
+ for(let i=0;i<36;i++){const rx=x+r()*w;ctx.fillStyle='rgba(255,240,200,0.35)';
+  ctx.fillRect(rx,wy+4+r()*h*0.04,2+r()*3,4+r()*7);}
  // string lights across the top (bubbles in the reef instead)
  if(sc.chapter===4){for(let i=0;i<30;i++){const bx=x+r()*w,by=y+r()*h*0.8;
    ctx.strokeStyle='rgba(255,255,255,0.65)';ctx.lineWidth=1.6;
@@ -207,10 +250,28 @@ function drawBG(x,y,w,h,sc,side){
 // ---------- props (each drawn with shading + outline + shadow) ----------
 function drawProp(o,x,y,s){
  const c=o.c,c2=o.c2,dark='rgba(30,25,20,0.85)';
- ell(x,y+26*s,26*s,6*s,'rgba(0,0,0,0.22)');
+ ell(x+7*s,y+27*s,30*s,6.5*s,'rgba(12,10,16,0.20)');
+ ell(x+3*s,y+26*s,24*s,5*s,'rgba(12,10,16,0.24)');
  ctx.save();ctx.translate(x,y);if(o.flip)ctx.scale(-1,1);ctx.scale(s,s);ctx.lineWidth=2.4;ctx.strokeStyle=dark;
  ctx.shadowColor='rgba(20,16,10,0.28)';ctx.shadowBlur=5;ctx.shadowOffsetY=3;
- const F=(col)=>{ctx.fillStyle=col;ctx.fill();ctx.stroke();};
+ let fi=0;
+ const F=(col)=>{fi++;
+  if(col.startsWith('rgba')){ctx.fillStyle=col;ctx.fill();ctx.stroke();return;}
+  const g=ctx.createLinearGradient(-34,-40,30,34);
+  g.addColorStop(0,shadeAny(col,1.24));g.addColorStop(0.5,col);g.addColorStop(1,shadeAny(col,0.64));
+  ctx.fillStyle=g;ctx.fill();
+  ctx.save();ctx.clip();
+  const hr=rng(o.seed*7+fi*131);
+  for(let i=0;i<16;i++){const hx=-38+hr()*76,hy=-40+hr()*76,len=10+hr()*24;
+   ctx.strokeStyle=hr()<0.55?'rgba(255,246,220,0.13)':'rgba(24,16,10,0.13)';
+   ctx.lineWidth=1.6+hr()*3;ctx.beginPath();ctx.moveTo(hx,hy);
+   ctx.quadraticCurveTo(hx+len/2,hy-3+hr()*6,hx+len,hy+(hr()-0.5)*8);ctx.stroke();}
+  const lg2=ctx.createLinearGradient(0,-44,0,6);
+  lg2.addColorStop(0,'rgba(255,244,205,0.28)');lg2.addColorStop(1,'rgba(255,244,205,0)');
+  ctx.fillStyle=lg2;ctx.fillRect(-44,-46,88,54);
+  ctx.restore();
+  ctx.strokeStyle='rgba(38,28,20,0.35)';ctx.lineWidth=4.6;ctx.stroke();
+  ctx.strokeStyle=dark;ctx.lineWidth=2.2;ctx.stroke();};
  switch(o.type){
  case 'boat':ctx.beginPath();ctx.moveTo(-34,14);ctx.lineTo(34,14);ctx.lineTo(22,28);ctx.lineTo(-22,28);ctx.closePath();F(c);
   line(0,14,0,-34,dark,3);ctx.beginPath();ctx.moveTo(2,-34);ctx.lineTo(2,10);ctx.lineTo(26,10);ctx.closePath();F('#f4f1de');
@@ -286,6 +347,9 @@ function drawProp(o,x,y,s){
  // impasto: one soft top-light stroke over every prop, same both panels
  ctx.shadowBlur=0;ctx.globalAlpha=0.07;ctx.fillStyle='#fff6dd';
  ctx.beginPath();ctx.ellipse(-8,-20,20,7,-0.35,0,7);ctx.fill();ctx.globalAlpha=1;
+ // aerial perspective: back rows sit in haze, front rows stay saturated
+ if(o.row<2){ctx.globalAlpha=(2-o.row)*0.055;ctx.fillStyle='#e8f2ee';
+  ctx.beginPath();ctx.ellipse(0,-4,42,40,0,0,7);ctx.fill();ctx.globalAlpha=1;}
  ctx.restore();
 }
 // ---------- panels ----------
@@ -330,6 +394,17 @@ function drawPanel(p,side){
  for(let i=0;i<70;i++){const bx=p.x+dr()*p.w,by=p.y+dr()*p.h;
   ctx.globalAlpha=0.028+dr()*0.04;ctx.fillStyle=dr()<0.6?'#fff0c8':'#10242c';
   ctx.beginPath();ctx.ellipse(bx,by,16+dr()*46,3+dr()*6,(dr()-0.5)*0.5,0,7);ctx.fill();}
+ ctx.globalAlpha=1;
+ // foreground framing: painted leaves intruding from the top corners,
+ // seeded identical, kept above the prop rows so no difference hides
+ const fr=rng(scene.chapter*57+scene.variant*13+9);
+ [[p.x,p.y,1],[p.x+p.w,p.y,-1]].forEach(([fx,fy,dir])=>{
+  for(let i=0;i<16;i++){const lx=fx+dir*fr()*140,ly=fy+fr()*56;
+   ctx.globalAlpha=0.10+fr()*0.22;
+   ctx.fillStyle=scene.chapter===4?(fr()<0.6?'#0f5a52':'#083a44'):(fr()<0.6?scene.ch.far:'#14231c');
+   ctx.beginPath();ctx.ellipse(lx,ly,9+fr()*20,3.5+fr()*7,dir*(0.4+fr()*0.8),0,7);ctx.fill();}
+  ctx.globalAlpha=0.38;ctx.strokeStyle=scene.chapter===4?'#083a44':'#14231c';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(fx,fy+2);ctx.quadraticCurveTo(fx+dir*76,fy+14,fx+dir*146,fy+4);ctx.stroke();});
  ctx.globalAlpha=1;
  // warm light from above + soft vignette + dark foreground corners:
  // depth over the flat fills, kept faint so differences stay readable
