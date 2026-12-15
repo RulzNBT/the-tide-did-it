@@ -48,39 +48,89 @@ function colourDist(a,b){const x=parseInt(a.slice(1),16),y=parseInt(b.slice(1),1
 // Vineyard, 736 a full set of chapters, 23,552 across 1,024 scenes —
 // an average of exactly 23 fair differences a scene
 const chapterDiffCount=ch=>16+Math.round(ch*14/31);
+// Eight composition archetypes, one signature layout per chapter
+// (chapter % 8), mirrored and phase-shifted per scene so no two
+// chapters stage their props the same way and no scene reads as a
+// ruled 6x8 shelf: terraces, a great arc, diagonals, village
+// clusters, a shoreline, a ring clearing, a perspective avenue and
+// open scatter. Foreground props stand larger and lower, background
+// props smaller and higher, with hero props breaking the rhythm.
+const LAYOUTS=['terraces','arc','diagonal','clusters','shore','ring','avenue','scatter'];
+function layoutSlot(layout,i,variant,r){
+ const col=i%8,row=Math.floor(i/8),t=i/47,mirror=variant%2?-1:1,phase=(variant%5)/5;
+ let x=0.068+col*0.1235,y=0.375+row*0.098;
+ if(layout===1){ // arc: rows bow like a harbour crescent
+  y=0.40+row*0.088+Math.sin((col/7)*Math.PI)*(0.055-row*0.006);
+  x=0.07+col*0.123+Math.sin(row*1.3+phase*3)*0.012;
+ }else if(layout===2){ // diagonal: bands sweep corner to corner
+  x=0.065+col*0.124;
+  y=0.36+row*0.082+mirror*(col-3.5)*0.017;
+ }else if(layout===3){ // clusters: six village knots of eight props
+  const cl=Math.floor(i/8),k=i%8;
+  const cx=0.16+(cl%3)*0.34+(variant%3)*0.02,cy=0.46+Math.floor(cl/3)*0.34;
+  const a=k/8*Math.PI*2+phase*2;
+  x=cx+Math.cos(a)*(0.055+(k%3)*0.035);
+  y=cy+Math.sin(a)*(0.055+(k%2)*0.045);
+ }else if(layout===4){ // shore: sparse horizon, dense foreground
+  x=0.06+((i*0.618+phase)%1)*0.88;
+  y=0.37+Math.pow(t,0.72)*0.5;
+ }else if(layout===5){ // ring: a clearing ringed by props, heart inside
+  if(i<32){const a=i/32*Math.PI*2+phase;
+   x=0.5+Math.cos(a)*0.40;y=0.63+Math.sin(a)*0.235;}
+  else{const a=(i-32)/16*Math.PI*2+phase+0.4;
+   x=0.5+Math.cos(a)*0.21;y=0.63+Math.sin(a)*0.125;}
+ }else if(layout===6){ // avenue: perspective columns converging centre
+  const side=col<4?-1:1,depth=row/5;
+  x=0.5+side*(0.07+Math.abs(col-3.5)*0.085)*(0.55+depth*0.62);
+  y=0.38+depth*0.48+((col%2)?0.018:-0.01);
+ }else if(layout===7){ // scatter: golden-ratio open ground
+  x=0.06+((i*0.6180339+phase*0.37)%1)*0.88;
+  y=0.37+((i*0.7548777+phase*0.53)%1)*0.5;
+ }
+ if(mirror<0&&(layout===1||layout===3||layout===6))x=1-x;
+ return {x:Math.min(0.945,Math.max(0.055,x)),y:Math.min(0.885,Math.max(0.355,y))};
+}
 function makeScene(chapter,variant){
  const ch=CHAPTERS[chapter],r=rng(1000+chapter*97+variant*131);
- const objs=[];const cols=8,rows=6,rowScale=[0.46,0.55,0.64,0.74,0.85,0.96];
- // grounded staging, not a pad grid: six terraced bands on the terrain
- // below the horizon, each band offset from its neighbours, props
- // jittered wide, scaled by depth and tilted a few degrees either way,
- // so neighbours overlap naturally instead of standing on a ruled
- // shelf. Forty-eight props a scene — the chapter's cast of fourteen
- // three times over plus six extra non-sign props — so even the last
- // chapters can hide thirty differences on thirty distinct props and
- // still leave eighteen untouched for the eye to compare against.
- // Placement is seeded but separation-aware: a candidate centre that
- // lands too close to an already placed prop is resampled (best of
- // twelve), so no two centres crowd each other and a click can always
- // be credited to the nearest change honestly.
+ const layout=chapter%8;
+ const objs=[];
  const extras=ch.props.filter(p=>p!=='sign');
  for(let i=extras.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[extras[i],extras[j]]=[extras[j],extras[i]];}
  const bag=[...ch.props,...ch.props,...ch.props,...extras.slice(0,6)];
  for(let i=bag.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
- const rowOff=[-0.02,0.025,-0.015,0.03,-0.02,0.02],rowY=[0.375,0.475,0.575,0.675,0.775,0.865];
  const centreDist=(ax,ay,bx,by)=>Math.hypot((ax-bx)*602,(ay-by)*440);
- for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
-  const type=bag[row*cols+col];
+ // three hero props a scene stand a quarter larger than their
+ // neighbours — a landmark rhythm inside the picture, never a sign
+ const heroes=new Set();
+ while(heroes.size<3){const hi=Math.floor(r()*48);if(bag[hi]!=='sign')heroes.add(hi);}
+ for(let i=0;i<48;i++){
+  const type=bag[i],slot=layoutSlot(layout,i,variant,r);
   let best=null;
-  for(let attempt=0;attempt<12;attempt++){
-   const x=Math.min(0.945,Math.max(0.055,0.068+col*0.1235+rowOff[row]+(r()-0.5)*0.04));
-   const y=rowY[row]+(r()-0.5)*0.032;
+  for(let attempt=0;attempt<90;attempt++){
+   const spread=0.045+Math.floor(attempt/15)*0.04;
+   const x=Math.min(0.945,Math.max(0.055,slot.x+(r()-0.5)*spread*1.9));
+   const y=Math.min(0.885,Math.max(0.355,slot.y+(r()-0.5)*spread*1.15));
    const minD=objs.length?Math.min(...objs.map(o=>centreDist(x,y,o.x,o.y))):999;
    if(!best||minD>best.minD)best={x,y,minD};
-   if(minD>=42)break;
+   if(minD>=44)break;
   }
-  objs.push({type,x:best.x,y:best.y,row,s:rowScale[row]*(0.84+r()*0.34),
-   rot:(r()-0.5)*(type==='sign'?0.03:0.12),c:pick(r,PALETTE),c2:pick(r,PALETTE),
+  const depth=(best.y-0.34)/0.56; // 0 horizon .. 1 foreground
+  const row=Math.min(5,Math.max(0,Math.floor(depth*6)));
+  // every prop carries its own silhouette variant and pose: six
+  // variants and four poses per type, non-uniform squash/stretch and
+  // a lean, so the same cast never stamps the same shape twice.
+  // Signs stay near-true so their lettering is always readable.
+  const isSign=type==='sign';
+  objs.push({type,x:best.x,y:best.y,row,layout,
+   s:(0.44+depth*0.55)*(0.82+r()*0.4)*(heroes.has(i)?1.26:1),
+   rot:(r()-0.5)*(isSign?0.05:0.3),
+   sx:isSign?0.95+r()*0.1:0.8+r()*0.44,
+   sy:isSign?0.96+r()*0.08:0.84+r()*0.36,
+   lean:isSign?0:(r()-0.5)*0.26,
+   v:Math.floor(r()*6),pose:Math.floor(r()*4),
+   layer:depth<0.34?0:depth<0.72?1:2,hero:heroes.has(i),
+   c:pick(r,PALETTE),
+   c2:r()<0.42?pick(r,[ch.accent,ch.sky[0],ch.sky[2],ch.far]):pick(r,PALETTE),
    flip:r()<0.5,sign:pick(r,ch.signs),seed:Math.floor(r()*1e6)});
  }
  // fair diffs on distinct objects, every kind guaranteed visible;
@@ -173,11 +223,11 @@ function makeScene(chapter,variant){
  // not as two finds: repeats say so, however many there are
  const seenLabels=new Set();
  diffs.forEach(d=>{while(seenLabels.has(d.label))d.label+=' again';seenLabels.add(d.label);});
- return {chapter,variant,ch,objs,diffs,name:ch.scenes[variant]};
+ return {chapter,variant,ch,objs,diffs,layout,name:ch.scenes[variant]};
 }
 // Where a difference sits in each picture: the changed spot in the second
 // picture (moved/extra copy), the same spot in the first.
 function diffPos(d,side){return side===1&&(d.kind==='moved'||d.kind==='added')
  ?{x:d.x+d.dx,y:d.y+d.dy}:{x:d.x,y:d.y};}
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-export { CHAPTERS, makeScene, diffPos, rng, chapterDiffCount };
+export { CHAPTERS, makeScene, diffPos, rng, chapterDiffCount, LAYOUTS };
