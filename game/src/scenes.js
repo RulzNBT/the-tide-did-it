@@ -1,7 +1,7 @@
-// Scene generation for THE TIDE DID IT: sixteen chapter casts, seeded
-// staging and the fair differences per scene (12 in the first chapters
-// up to 18 in the last). Pure data and rules — no canvas, no DOM — so
-// every one of the 512 scenes can be validated headlessly.
+// Scene generation for THE TIDE DID IT: thirty-two chapter casts, seeded
+// staging and the fair differences per scene (16 in the first chapters
+// up to 30 in the last). Pure data and rules — no canvas, no DOM — so
+// every one of the 1,024 scenes can be validated headlessly.
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const pick=(r,arr)=>arr[Math.floor(r()*arr.length)];
 const CHAPTERS=[
@@ -21,84 +21,158 @@ const CHAPTERS=[
  {name:'Aurora Tundra',short:'Aurora',scenes:['Aurora Over the Ice Lake','The Reindeer Lantern Row','Ice Fisher Cottage','The Aurora Watch Bench','Frozen River Market','The Star Ice Steps','Tundra Tea Tent','Aurora Cat Corner','The Ice Lantern Court','Frozen Waterfall Gate','The Aurora Post Office','Ice Skate Rental Row','The Tundra Book Tent','Aurora Soup Stall','The Ice Bell Tower','Frozen Lake Lanterns','The Aurora Market Gate','Tundra Drum Corner','The Ice Crystal Stall','Aurora Reading Tent','The Frozen River Bridge','Ice Lantern Workshop','The Aurora Tea Corner','Tundra Cat Bench','The Ice Market Steps','Aurora Dawn Watch','The Frozen Fountain Court','Ice Crystal Lantern Row','The Aurora Basket Stall','Tundra Moon Market','The Last Aurora Lantern','Aurora Over the Village'],sky:['#14264a','#2a4a6b','#3a7a6b'],far:'#1d3550',ground:'#d8e8f2',water:'#5a9ab5',accent:'#7fe0a8',props:['tree','lamp','sign','cat','sled','crate','snowman','flag','tent','bird','barrel','lantern','camera','drum'],signs:['AURORA','ICE','OPEN','TEA','STARS']},
  {name:'Jungle Temple',short:'Temple',scenes:['The Vine Covered Steps','Temple Market at Dawn','The Stone Elephant Court','Jungle Lantern Row','The Temple Tea Stall','Moss Stone Corner','The Idol Garden Gate','Temple Cat Bench','The Vine Bridge Market','Stone Lantern Court','The Temple Basket Row','Jungle Flower Stall','The Moss Bell Tower','Temple Rain Steps','The Stone Map Corner','Jungle Drum Court','The Temple Fruit Market','Vine Lantern Alley','The Stone Turtle Steps','Temple Umbrella Row','The Jungle Book Stall','Moss Lantern Court','The Temple Well Corner','Stone Flower Market','The Vine Gate Steps','Temple Dawn Lanterns','The Jungle Cat Corner','Stone Bell Market','The Temple Tea Garden','Vine Covered Market','The Last Temple Lantern','Jungle Temple Moonrise'],sky:['#f2d492','#d98a4a','#7a9a4a'],far:'#4a5a32',ground:'#6b7a42',water:'#3a8a7a',accent:'#ffd166',props:['plant','mushroom','sign','cat','bird','bucket','lamp','bench','flag','butterfly','pot','bowl','guitar','camera'],signs:['TEMPLE','VINES','OPEN','STONE','TEA']},
  {name:'Crystal Cavern',short:'Cavern',scenes:['The Crystal Gate','Cavern Lantern Market','The Amethyst Pool','Crystal Cat Corner','The Echo Chamber Steps','Cavern Tea Stall','The Quartz Garden','Crystal Basket Row','The Underground River','Cavern Bell Court','The Crystal Reading Nook','Amethyst Lantern Row','The Cavern Market Gate','Crystal Flower Stall','The Echo Pool Steps','Cavern Drum Corner','The Quartz Tea Corner','Crystal Umbrella Row','The Cavern Post Box','Amethyst Market Steps','The Crystal Well','Cavern Lantern Court','The Quartz Cat Bench','Crystal Dawn Market','The Underground Lanterns','Cavern Crystal Bridge','The Amethyst Tea Stall','Crystal Echo Alley','The Cavern Book Corner','Quartz Lantern Steps','The Last Crystal Lantern','Crystal Cavern Moon Pool'],sky:['#3a2a5e','#5a3a7a','#8a5a9c'],far:'#2a1f45',ground:'#5a4a6b',water:'#4ab5c4',accent:'#e8a8ff',props:['lamp','sign','cat','crate','plant','butterfly','mushroom','bucket','flag','pot','globe','lantern','camera','kite'],signs:['CRYSTAL','ECHO','OPEN','QUARTZ','TEA']},
+ {name:'Mangrove Boardwalk',short:'Mangrove',scenes:['The Root Arch','Root Arch at Dawn','The Boardwalk Bend','Boardwalk Bend Corner','The Mudflat Market','Mudflat Market in the Mist','The Heron Perch','Heron Perch Market','The Crab Nursery','Crab Nursery at Dawn','The Tide Channel','Tide Channel Corner','The Lantern Jetty','Lantern Jetty in the Mist','The Root Cathedral','Root Cathedral Market','The Oyster Root Row','Oyster Root Row at Dawn','The Boardwalk Tea Stall','Boardwalk Tea Stall Corner','The Mudskipper Bank','Mudskipper Bank in the Mist','The Canopy Gap','Canopy Gap Market','The Ferry Landing','Ferry Landing at Dawn','The Salt Creek Bridge','Salt Creek Bridge Corner','The Mangrove Bell','Mangrove Bell in the Mist','The Low Tide Steps','Low Tide Steps Market'],sky:['#f2c98a','#7fb59a','#2e6b6b'],far:'#1d4a44',ground:'#5a6b42',water:'#2e8a8c',accent:'#ffd166',props:['boat','lantern','sign','cat','bird','crate','bucket','flag','plant','fish','bridge','camera','kite','rope'],signs:['MANGROVE','ROOTS','OPEN','TIDE','CRABS']},
+ {name:'Clockwork Arcade',short:'Clockwork',scenes:['The Gear Hall','Gear Hall at Noon','The Pendulum Court','Pendulum Court Corner','The Spring Winder Row','Spring Winder Row After Hours','The Brass Arcade Gate','Brass Arcade Gate Arcade','The Chime Tower Steps','Chime Tower Steps at Noon','The Escapement Alley','Escapement Alley Corner','The Clockmaker Bench','Clockmaker Bench After Hours','The Tower Bell Loft','Tower Bell Loft Arcade','The Minute Hand Market','Minute Hand Market at Noon','The Cogwheel Bridge','Cogwheel Bridge Corner','The Alarm Clock Stall','Alarm Clock Stall After Hours','The Mainspring Corner','Mainspring Corner Arcade','The Hourglass Court','Hourglass Court at Noon','The Ticking Gallery','Ticking Gallery Corner','The Brass Key Row','Brass Key Row After Hours','The Midnight Chime Steps','Midnight Chime Steps Arcade'],sky:['#3a3a6b','#6b4a7a','#c98a5a'],far:'#241f45',ground:'#4a3a52',water:'#3a5a7c',accent:'#ffd166',props:['gear','clock','sign','lamp','cat','crate','flag','balloon','drum','camera','bench','suitcase','globe','kite'],signs:['CLOCKS','GEARS','OPEN','TICKETS','TIME']},
+ {name:'Lavender Fields',short:'Lavender',scenes:['The Lavender Rows','Lavender Rows at Dusk','The Windmill Hill','Windmill Hill Corner','The Bee Keeper Path','Bee Keeper Path in Bloom','The Drying Barn','Drying Barn Market','The Purple Horizon Gate','Purple Horizon Gate at Dusk','The Lavender Tea Stall','Lavender Tea Stall Corner','The Harvest Basket Row','Harvest Basket Row in Bloom','The Field Lantern Lane','Field Lantern Lane Market','The Scent Market Corner','Scent Market Corner at Dusk','The Lavender Oil Press','Lavender Oil Press Corner','The Stone Wall Bench','Stone Wall Bench in Bloom','The Bloom Festival Gate','Bloom Festival Gate Market','The Lavender Cat Corner','Lavender Cat Corner at Dusk','The Dusk Field Path','Dusk Field Path Corner','The Soap Maker Stall','Soap Maker Stall in Bloom','The Last Lavender Row','Last Lavender Row Market'],sky:['#f6d8e8','#b58ac4','#7a6bb5'],far:'#5a4a7a',ground:'#7a8a5a',water:'#4a8a9a',accent:'#ffe9a8',props:['windmill','plant','flower','sign','cat','bird','bucket','crate','flag','bench','umbrella','teapot','kite','guitar'],signs:['LAVENDER','HONEY','OPEN','FIELDS','TEA']},
+ {name:'Glacier Fjord',short:'Glacier',scenes:['The Iceberg Landing','Iceberg Landing at Dawn','The Fjord Market','Fjord Market Corner','The Blue Ice Steps','Blue Ice Steps in Blue Light','The Glacier Tea Hut','Glacier Tea Hut Market','The Frozen Waterfall Gate','Frozen Waterfall Gate at Dawn','The Ice Fisher Row','Ice Fisher Row Corner','The Calving Bay Corner','Calving Bay Corner in Blue Light','The Snow Bridge Market','Snow Bridge Market Market','The Glacier Lantern Path','Glacier Lantern Path at Dawn','The Ice Cave Mouth','Ice Cave Mouth Corner','The Fjord Ferry Steps','Fjord Ferry Steps in Blue Light','The Blue Crevasse View','Blue Crevasse View Market','The Ice Block Stall','Ice Block Stall at Dawn','The Glacier Cat Bench','Glacier Cat Bench Corner','The Midnight Sun Dock','Midnight Sun Dock in Blue Light','The Last Iceberg Row','Last Iceberg Row Market'],sky:['#d8ecf7','#8ab8d8','#4a7aa8'],far:'#2a4a6b',ground:'#cfe2ee',water:'#3a8ab5',accent:'#ffb703',props:['boat','sign','lamp','cat','tree','sled','crate','flag','lantern','bird','barrel','camera','bucket','rope'],signs:['GLACIER','ICE','OPEN','FIORD','TEA']},
+ {name:'Rose Garden Maze',short:'Rose',scenes:['The Rose Arch Gate','Rose Arch Gate at Noon','The Fountain Court','Fountain Court Corner','The Hedge Maze Heart','Hedge Maze Heart in Bloom','The Climbing Rose Wall','Climbing Rose Wall Garden','The Rose Tea Pavilion','Rose Tea Pavilion at Noon','The Thornless Path','Thornless Path Corner','The Garden Bench Row','Garden Bench Row in Bloom','The Rose Petal Fountain','Rose Petal Fountain Garden','The Maze Lantern Lane','Maze Lantern Lane at Noon','The Old Rose Nursery','Old Rose Nursery Corner','The Rose Window Hedge','Rose Window Hedge in Bloom','The Scent Garden Steps','Scent Garden Steps Garden','The Rose Cat Corner','Rose Cat Corner at Noon','The Fountain Market Stall','Fountain Market Stall Corner','The Dusk Rose Walk','Dusk Rose Walk in Bloom','The Last Rose Arch','Last Rose Arch Garden'],sky:['#f9d8d8','#e8a8b8','#8ab58a'],far:'#4a6b4a',ground:'#5a7a4a',water:'#4a9a8c',accent:'#ffd166',props:['fountain','flower','plant','sign','cat','bird','bench','pot','umbrella','bucket','flag','butterfly','teapot','camera'],signs:['ROSES','MAZE','OPEN','FOUNTAIN','TEA']},
+ {name:'Sky Lantern Hill',short:'Lanterns',scenes:['The Lantern Hill Gate','Lantern Hill Gate at Dusk','The Wish Lantern Row','Wish Lantern Row Corner','The Hilltop Tea Stall','Hilltop Tea Stall Under Stars','The Hill Lantern Workshop','Hill Lantern Workshop Market','The Star Lantern Steps','Star Lantern Steps at Dusk','The Lantern Release Field','Lantern Release Field Corner','The Moon Lantern Court','Moon Lantern Court Under Stars','The Hill Cat Bench','Hill Cat Bench Market','The Lantern Painter Row','Lantern Painter Row at Dusk','The Festival String Path','Festival String Path Corner','The Sky Wish Market','Sky Wish Market Under Stars','The Lantern Repair Tent','Lantern Repair Tent Market','The Dusk Lantern Lane','Dusk Lantern Lane at Dusk','The Hilltop Drum Court','Hilltop Drum Court Corner','The Last Lantern Stall','Last Lantern Stall Under Stars','The Midnight Wish Steps','Midnight Wish Steps Market'],sky:['#2b2a5e','#6b3a6b','#e88a6b'],far:'#241f45',ground:'#4a3a52',water:'#3a5a7c',accent:'#ffd166',props:['lantern','sign','cat','flag','kite','balloon','crate','bench','lamp','bird','bucket','drum','guitar','camera'],signs:['LANTERNS','SKY','OPEN','WISHES','TEA']},
+ {name:'Mushroom Forest',short:'Mushroom',scenes:['The Giant Cap Clearing','Giant Cap Clearing at Dawn','The Spore Lantern Path','Spore Lantern Path Corner','The Mushroom Tea House','Mushroom Tea House in the Mist','The Fern Ring Court','Fern Ring Court Market','The Toadstool Market','Toadstool Market at Dawn','The Glow Cap Hollow','Glow Cap Hollow Corner','The Mushroom Cat Bench','Mushroom Cat Bench in the Mist','The Forest Basket Row','Forest Basket Row Market','The Spore Print Stall','Spore Print Stall at Dawn','The Old Cap Nursery','Old Cap Nursery Corner','The Mushroom Bridge','Mushroom Bridge in the Mist','The Dew Cap Corner','Dew Cap Corner Market','The Forest Soup Stall','Forest Soup Stall at Dawn','The Cap Lantern Lane','Cap Lantern Lane Corner','The Dusk Spore Drift','Dusk Spore Drift in the Mist','The Last Giant Cap','Last Giant Cap Market'],sky:['#c8e0d8','#6b9a7a','#3a5a4a'],far:'#24402e',ground:'#5a6b42',water:'#4a8a7a',accent:'#ffb703',props:['mushroom','plant','sign','cat','bird','bucket','lamp','bench','flag','butterfly','pot','bowl','teapot','guitar'],signs:['MUSHROOM','FOREST','OPEN','SPORES','TEA']},
+ {name:'Salt Flat Mirage',short:'Salt Flat',scenes:['The Salt Polygon Field','Salt Polygon Field at Noon','The Mirage Market','Mirage Market Corner','The White Horizon Gate','White Horizon Gate in Heat Haze','The Salt Harvest Row','Salt Harvest Row Market','The Mirage Tea Tent','Mirage Tea Tent at Noon','The Crystal Salt Steps','Crystal Salt Steps Corner','The Salt Cat Corner','Salt Cat Corner in Heat Haze','The Mirror Flat Path','Mirror Flat Path Market','The Salt Basket Stall','Salt Basket Stall at Noon','The Dawn Mirage Court','Dawn Mirage Court Corner','The Salt Lantern Lane','Salt Lantern Lane in Heat Haze','The Brine Pool Edge','Brine Pool Edge Market','The Salt Worker Bench','Salt Worker Bench at Noon','The Mirage Ferry Post','Mirage Ferry Post Corner','The Dusk Salt Field','Dusk Salt Field in Heat Haze','The Last Mirage Row','Last Mirage Row Market'],sky:['#f9e8c8','#f2b88a','#c98a7a'],far:'#8a6b52',ground:'#f2e8d8',water:'#7ab5c4',accent:'#e4572e',props:['tent','sign','cat','bird','bucket','crate','flag','lamp','pot','cactus','umbrella','camera','kite','guitar'],signs:['SALT','MIRAGE','OPEN','WATER','FLATS']},
+ {name:'Firefly Marsh',short:'Firefly',scenes:['The Firefly Bridge','Firefly Bridge at Dusk','The Marsh Lantern Row','Marsh Lantern Row Corner','The Reed Pond Steps','Reed Pond Steps in the Glow','The Glow Worm Bank','Glow Worm Bank Market','The Marsh Tea Stall','Marsh Tea Stall at Dusk','The Willow Shade Court','Willow Shade Court Corner','The Firefly Cat Bench','Firefly Cat Bench in the Glow','The Pond Lantern Path','Pond Lantern Path Market','The Marsh Basket Market','Marsh Basket Market at Dusk','The Dusk Glow Gate','Dusk Glow Gate Corner','The Reed Flute Corner','Reed Flute Corner in the Glow','The Marsh Boardwalk','Marsh Boardwalk Market','The Firefly Nursery','Firefly Nursery at Dusk','The Pond Mirror Steps','Pond Mirror Steps Corner','The Midnight Glow Row','Midnight Glow Row in the Glow','The Last Firefly Lantern','Last Firefly Lantern Market'],sky:['#1d3a4a','#2a5a52','#6b9a6b'],far:'#16302a',ground:'#3a5a42',water:'#2e7a7a',accent:'#ffe98a',props:['lantern','plant','sign','cat','bird','bucket','bridge','flag','lamp','butterfly','pot','bowl','teapot','kite'],signs:['FIREFLY','MARSH','OPEN','GLOW','POND']},
+ {name:'Ancient Aqueduct',short:'Aqueduct',scenes:['The Great Arch Row','Great Arch Row at Dawn','The Water Channel Steps','Water Channel Steps Corner','The Stone Arcade Market','Stone Arcade Market in Stone Light','The Aqueduct Tea Stall','Aqueduct Tea Stall Market','The Fountain Basin Court','Fountain Basin Court at Dawn','The Arch Shadow Lane','Arch Shadow Lane Corner','The Water Keeper Bench','Water Keeper Bench in Stone Light','The Stone Channel Bridge','Stone Channel Bridge Market','The Aqueduct Cat Corner','Aqueduct Cat Corner at Dawn','The Old Sluice Gate','Old Sluice Gate Corner','The Arch Lantern Row','Arch Lantern Row in Stone Light','The Water Jar Market','Water Jar Market Market','The Aqueduct Garden','Aqueduct Garden at Dawn','The Dusk Arch Path','Dusk Arch Path Corner','The Stone Bell Tower','Stone Bell Tower in Stone Light','The Last Arch Market','Last Arch Market Market'],sky:['#f2d492','#d98a5a','#8a6b4a'],far:'#6b4a32',ground:'#8a7a52',water:'#3a9ab5',accent:'#ffd166',props:['bridge','sign','cat','bird','bucket','crate','flag','lamp','plant','pot','bench','barrel','camera','rope'],signs:['AQUEDUCT','WATER','OPEN','STONE','ARCHES']},
+ {name:'Cherry Blossom Canal',short:'Cherry',scenes:['The Blossom Canal Bridge','Blossom Canal Bridge at Dawn','The Petal Boat Landing','Petal Boat Landing Corner','The Cherry Tea House','Cherry Tea House in Petal Fall','The Canal Lantern Row','Canal Lantern Row Market','The Blossom Market Steps','Blossom Market Steps at Dawn','The Petal Drift Court','Petal Drift Court Corner','The Cherry Cat Bench','Cherry Cat Bench in Petal Fall','The Canal Umbrella Lane','Canal Umbrella Lane Market','The Blossom Basket Stall','Blossom Basket Stall at Dawn','The Old Cherry Gate','Old Cherry Gate Corner','The Petal Fountain Corner','Petal Fountain Corner in Petal Fall','The Canal Book Stall','Canal Book Stall Market','The Dusk Blossom Path','Dusk Blossom Path at Dawn','The Blossom Ferry Steps','Blossom Ferry Steps Corner','The Cherry Garden Wall','Cherry Garden Wall in Petal Fall','The Last Blossom Row','Last Blossom Row Market'],sky:['#f9e0e8','#e8a8c4','#8ab5c4'],far:'#6b4a5e',ground:'#7a8a6b',water:'#4a9ab5',accent:'#ffe9a8',props:['bridge','boat','sign','cat','bird','lantern','umbrella','flag','bench','plant','bucket','teapot','kite','camera'],signs:['CHERRY','BLOSSOM','OPEN','CANAL','TEA']},
+ {name:'Sunflower Farm',short:'Sunflower',scenes:['The Sunflower Rows','Sunflower Rows at Noon','The Barn Market Gate','Barn Market Gate Corner','The Seed Press Corner','Seed Press Corner in Gold Light','The Farm Lantern Lane','Farm Lantern Lane Market','The Sunflower Tea Stall','Sunflower Tea Stall at Noon','The Sunflower Cart Track','Sunflower Cart Track Corner','The Field Cat Bench','Field Cat Bench in Gold Light','The Sunflower Maze Gate','Sunflower Maze Gate Market','The Seed Basket Row','Seed Basket Row at Noon','The Old Barn Steps','Old Barn Steps Corner','The Sunflower Oil Stall','Sunflower Oil Stall in Gold Light','The Dusk Sunflower Path','Dusk Sunflower Path Market','The Farm Well Corner','Farm Well Corner at Noon','The Sunflower Festival Row','Sunflower Festival Row Corner','The Golden Hour Gate','Golden Hour Gate in Gold Light','The Last Sunflower Row','Last Sunflower Row Market'],sky:['#f9e08a','#f2b85a','#8ab55a'],far:'#6b5a2a',ground:'#8a7a3a',water:'#4a8a8c',accent:'#e4572e',props:['sunflower','tree','crate','barrel','sign','cat','bird','bucket','flag','bench','plant','windmill','kite','guitar'],signs:['SUNNY','SEEDS','OPEN','FARM','HONEY']},
+ {name:'Velvet Theatre',short:'Theatre',scenes:['The Velvet Curtain Gate','Velvet Curtain Gate at Dusk','The Marquee Light Row','Marquee Light Row Corner','The Stage Door Alley','Stage Door Alley Before Curtain','The Prop Room Market','Prop Room Market Arcade','The Theatre Tea Stall','Theatre Tea Stall at Dusk','The Balcony Bench Court','Balcony Bench Court Corner','The Costume Rack Row','Costume Rack Row Before Curtain','The Footlight Steps','Footlight Steps Arcade','The Theatre Cat Corner','Theatre Cat Corner at Dusk','The Ticket Window Lane','Ticket Window Lane Corner','The Orchestra Pit View','Orchestra Pit View Before Curtain','The Backdrop Painter Stall','Backdrop Painter Stall Arcade','The Intermission Court','Intermission Court at Dusk','The Velvet Seat Row','Velvet Seat Row Corner','The Last Act Lanterns','Last Act Lanterns Before Curtain','The Midnight Curtain Call','Midnight Curtain Call Arcade'],sky:['#3a1f3a','#7a2a4a','#c45a6b'],far:'#241428',ground:'#4a2a3a',water:'#3a5a7c',accent:'#ffd166',props:['sign','lamp','cat','flag','drum','guitar','camera','suitcase','bench','crate','balloon','clock','teapot','kite'],signs:['THEATRE','VELVET','OPEN','STAGE','TICKETS']},
+ {name:'Honeycomb Apiary',short:'Apiary',scenes:['The Hive Row Gate','Hive Row Gate at Noon','The Honey Market Stall','Honey Market Stall Corner','The Apiary Keeper Bench','Apiary Keeper Bench in Bloom','The Comb Press Corner','Comb Press Corner Market','The Apiary Tea Garden','Apiary Tea Garden at Noon','The Hive Lantern Lane','Hive Lantern Lane Corner','The Honey Jar Row','Honey Jar Row in Bloom','The Bee Meadow Path','Bee Meadow Path Market','The Wax Candle Stall','Wax Candle Stall at Noon','The Old Hive Nursery','Old Hive Nursery Corner','The Honey Cat Corner','Honey Cat Corner in Bloom','The Apiary Flower Court','Apiary Flower Court Market','The Dusk Hive Walk','Dusk Hive Walk at Noon','The Honey Festival Gate','Honey Festival Gate Corner','The Bee Hotel Steps','Bee Hotel Steps in Bloom','The Last Hive Row','Last Hive Row Market'],sky:['#f9e8a8','#f2c45a','#a8b55a'],far:'#6b5a2a',ground:'#7a8a4a',water:'#4a9a8c',accent:'#e4572e',props:['hive','flower','plant','sign','cat','bird','bucket','crate','flag','bench','pot','umbrella','teapot','kite'],signs:['HONEY','APIARY','OPEN','BEES','WAX']},
+ {name:'Rainforest Canopy',short:'Canopy',scenes:['The Canopy Bridge Gate','Canopy Bridge Gate at Dawn','The Treetop Market','Treetop Market Corner','The Vine Ladder Row','Vine Ladder Row in the Mist','The Rain Leaf Court','Rain Leaf Court Market','The Canopy Tea Platform','Canopy Tea Platform at Dawn','The Orchid Branch Lane','Orchid Branch Lane Corner','The Jungle Cat Bench','Jungle Cat Bench in the Mist','The Mist Canopy Steps','Mist Canopy Steps Market','The Vine Basket Stall','Vine Basket Stall at Dawn','The Old Kapok Platform','Old Kapok Platform Corner','The Canopy Lantern Path','Canopy Lantern Path in the Mist','The Rain Drum Court','Rain Drum Court Market','The Leaf Shelter Market','Leaf Shelter Market at Dawn','The Dusk Canopy Walk','Dusk Canopy Walk Corner','The Firefly Branch Row','Firefly Branch Row in the Mist','The Last Canopy Bridge','Last Canopy Bridge Market'],sky:['#b8e0c8','#4a9a6b','#1d5a44'],far:'#143a2a',ground:'#3a6b42',water:'#2e8a7a',accent:'#ffe98a',props:['bridge','plant','sign','cat','bird','butterfly','bucket','flag','lamp','mushroom','pot','bowl','guitar','camera'],signs:['CANOPY','JUNGLE','OPEN','MIST','VINES']},
+ {name:'Starlight Vineyard',short:'Vineyard',scenes:['The Vine Rows at Dusk','Vine Rows at Dusk Under Stars','The Barrel Cellar Gate','Barrel Cellar Gate Corner','The Grape Harvest Row','Grape Harvest Row at Harvest','The Pergola Tea Court','Pergola Tea Court Market','The Star Lantern Lane','Star Lantern Lane Under Stars','The Vineyard Cat Bench','Vineyard Cat Bench Corner','The Press House Steps','Press House Steps at Harvest','The Grape Basket Market','Grape Basket Market Market','The Old Vine Nursery','Old Vine Nursery Under Stars','The Vineyard Well Corner','Vineyard Well Corner Corner','The Dusk Harvest Path','Dusk Harvest Path at Harvest','The Barrel Lantern Row','Barrel Lantern Row Market','The Vine Arch Gate','Vine Arch Gate Under Stars','The Starlight Tasting Court','Starlight Tasting Court Corner','The Harvest Festival Row','Harvest Festival Row at Harvest','The Last Vine Row','Last Vine Row Market'],sky:['#2b2a5e','#6b4a7a','#a85a6b'],far:'#2a2438',ground:'#5a4a3a',water:'#3a5a7c',accent:'#ffd166',props:['barrel','crate','sign','cat','bird','lamp','bench','flag','bucket','plant','globe','lantern','guitar','teapot'],signs:['VINEYARD','GRAPES','OPEN','STARS','WINE']},
 ];
 const PALETTE=['#e4572e','#f2a65a','#ffd166','#7fc98f','#2e9a8c','#3a7bd5','#7b5ea7','#e86a92','#f4f1de','#8a5a3b'];
 // A flip is only fair on a prop whose silhouette visibly turns; a repaint
 // only counts where the main colour covers a large part of the prop.
-const FLIPPABLE=new Set(['boat','flag','gull','bird','cat','fish','stall','butterfly','sled','sign','palm','tent','balloon','kite','camera','teapot','guitar']);
+const FLIPPABLE=new Set(['boat','flag','gull','bird','cat','fish','stall','butterfly','sled','sign','palm','tent','balloon','kite','camera','teapot','guitar','gear','windmill','sunflower','bridge']);
 function colourDist(a,b){const x=parseInt(a.slice(1),16),y=parseInt(b.slice(1),16);
  return Math.hypot((x>>16)-(y>>16),((x>>8)&255)-((y>>8)&255),(x&255)-(y&255));}
+// differences per chapter: 16 in Harbor Dawn rising to 30 in Starlight
+// Vineyard, 736 a full set of chapters, 23,552 across 1,024 scenes —
+// an average of exactly 23 fair differences a scene
+const chapterDiffCount=ch=>16+Math.round(ch*14/31);
 function makeScene(chapter,variant){
  const ch=CHAPTERS[chapter],r=rng(1000+chapter*97+variant*131);
- const objs=[];const cols=7,rows=4,rowScale=[0.56,0.70,0.87,1.05];
- // grounded staging, not a pad grid: four terraced bands on the
- // terrain below the horizon, each band shifted by its own seeded
- // amount, props jittered wide in x and y, scaled by depth with a
- // broad spread and tilted a few degrees either way, so neighbours
- // overlap naturally instead of standing on a ruled shelf. Prop types
- // come from a shuffled double bag so every scene shows the chapter's
- // full cast of fourteen exactly twice (signs included): 28 props.
- const bag=[...ch.props,...ch.props];
+ const objs=[];const cols=8,rows=6,rowScale=[0.46,0.55,0.64,0.74,0.85,0.96];
+ // grounded staging, not a pad grid: six terraced bands on the terrain
+ // below the horizon, each band offset from its neighbours, props
+ // jittered wide, scaled by depth and tilted a few degrees either way,
+ // so neighbours overlap naturally instead of standing on a ruled
+ // shelf. Forty-eight props a scene — the chapter's cast of fourteen
+ // three times over plus six extra non-sign props — so even the last
+ // chapters can hide thirty differences on thirty distinct props and
+ // still leave eighteen untouched for the eye to compare against.
+ // Placement is seeded but separation-aware: a candidate centre that
+ // lands too close to an already placed prop is resampled (best of
+ // twelve), so no two centres crowd each other and a click can always
+ // be credited to the nearest change honestly.
+ const extras=ch.props.filter(p=>p!=='sign');
+ for(let i=extras.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[extras[i],extras[j]]=[extras[j],extras[i]];}
+ const bag=[...ch.props,...ch.props,...ch.props,...extras.slice(0,6)];
  for(let i=bag.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
- const rowShift=[(r()-0.5)*0.07,(r()-0.5)*0.07,(r()-0.5)*0.07,(r()-0.5)*0.07],rowY=[0.385,0.535,0.69,0.85];
+ const rowOff=[-0.02,0.025,-0.015,0.03,-0.02,0.02],rowY=[0.375,0.475,0.575,0.675,0.775,0.865];
+ const centreDist=(ax,ay,bx,by)=>Math.hypot((ax-bx)*602,(ay-by)*440);
  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
-  const x=Math.min(0.945,Math.max(0.055,0.078+col*0.141+rowShift[row]+(r()-0.5)*0.056));
-  const y=rowY[row]+(r()-0.5)*0.062;
   const type=bag[row*cols+col];
-  objs.push({type,x,y,row,s:rowScale[row]*(0.80+r()*0.42),rot:(r()-0.5)*(type==='sign'?0.035:0.13),c:pick(r,PALETTE),c2:pick(r,PALETTE),flip:r()<0.5,sign:pick(r,ch.signs),seed:Math.floor(r()*1e6)});
+  let best=null;
+  for(let attempt=0;attempt<12;attempt++){
+   const x=Math.min(0.945,Math.max(0.055,0.068+col*0.1235+rowOff[row]+(r()-0.5)*0.04));
+   const y=rowY[row]+(r()-0.5)*0.032;
+   const minD=objs.length?Math.min(...objs.map(o=>centreDist(x,y,o.x,o.y))):999;
+   if(!best||minD>best.minD)best={x,y,minD};
+   if(minD>=42)break;
+  }
+  objs.push({type,x:best.x,y:best.y,row,s:rowScale[row]*(0.84+r()*0.34),
+   rot:(r()-0.5)*(type==='sign'?0.03:0.12),c:pick(r,PALETTE),c2:pick(r,PALETTE),
+   flip:r()<0.5,sign:pick(r,ch.signs),seed:Math.floor(r()*1e6)});
  }
  // fair diffs on distinct objects, every kind guaranteed visible;
- // later chapters hide more: 12 in Harbor Dawn up to 18 in Crystal
- // Cavern, so depth is 32 scenes a chapter, 512 scenes and 7,872
- // differences in all
+ // later chapters hide more: 16 in Harbor Dawn up to 30 in Starlight
+ // Vineyard, so depth is 32 scenes a chapter, 1,024 scenes and
+ // 23,552 differences in all
  const idx=[...objs.keys()];for(let i=idx.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}
- // the kind mix varies per scene (seeded): a fixed 2/2/1/2/1/1/1 recipe
- // every scene taught players exactly what to hunt by scene three
- const nDiff=Math.min(18,12+Math.floor(chapter/2)); // 12,12,13,13,...18,18 across sixteen chapters
- const KINDS10=['colour','missing','added','moved','resized','sign','flipped'];
- const EXTRAS=['colour','missing','moved','added','resized','flipped','colour','moved'];
- while(KINDS10.length<nDiff)KINDS10.push(EXTRAS[Math.floor(r()*EXTRAS.length)]);
- for(let i=KINDS10.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[KINDS10[i],KINDS10[j]]=[KINDS10[j],KINDS10[i]];}
- const used=new Set();
- const diffs=KINDS10.map((kind0,k)=>{
-  let kind=kind0;
-  // pick an object that can actually show this kind of change
-  let oi=idx.find(i=>!used.has(i)&&(kind!=='sign'||objs[i].type==='sign')
-    &&(kind!=='flipped'||(FLIPPABLE.has(objs[i].type)&&(!['butterfly','stall'].includes(objs[i].type)||colourDist(objs[i].c,objs[i].c2)>80)))
-    &&(kind!=='colour'||(!['snowman','clock'].includes(objs[i].type)&&PALETTE.some(c=>colourDist(c,objs[i].c)>190))));
-  if(oi===undefined){oi=idx.find(i=>!used.has(i));kind='resized';} // never fall back to a possibly low-contrast colour change
+ // the kind mix varies per scene (seeded) and stays balanced: one or
+ // two sign-text changes (only three sign boards stand in a scene),
+ // the other six kinds cycling in shuffled order, so no kind dominates
+ // and players cannot learn a fixed recipe
+ const nDiff=chapterDiffCount(chapter);
+ const kinds=['sign'];
+ if(r()<0.55)kinds.push('sign');
+ const cycle=['colour','missing','added','moved','resized','flipped'];
+ while(kinds.length<nDiff){
+  const round=[...cycle];
+  for(let i=round.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[round[i],round[j]]=[round[j],round[i]];}
+  for(const k of round){if(kinds.length<nDiff)kinds.push(k);}
+ }
+ for(let i=kinds.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[kinds[i],kinds[j]]=[kinds[j],kinds[i]];}
+ const used=new Set(),chosen=[];
+ // where a moved prop or extra copy lands matters as much as that it
+ // moved: search direction and step for a landing centre that clears
+ // every other prop centre and every already chosen change in the
+ // second picture, with a displacement big enough to see at a glance
+ function landing(o,kind){
+  let best=null;
+  for(const sgn of[1,-1])for(let ax=0.04;ax<=0.071;ax+=0.005)
+   for(let ay=kind==='added'?0.015:-0.06;ay<=(kind==='added'?0.051:-0.019);ay+=0.005){
+    const dx=sgn*ax,dy=ay,lx=o.x+dx,ly=o.y+dy;
+    if(lx<0.05||lx>0.95||ly<0.33||ly>0.905)continue;
+    const disp=centreDist(lx,ly,o.x,o.y);
+    if(disp<33||disp>54)continue;
+    let minD=999;
+    for(const q of objs){if(q===o)continue;minD=Math.min(minD,centreDist(lx,ly,q.x,q.y));}
+    for(const d of chosen){const q=diffPos(d,1);minD=Math.min(minD,centreDist(lx,ly,q.x,q.y));}
+    const score=minD-Math.abs(disp-43)*0.35;
+    if(!best||score>best.score)best={dx,dy,minD,disp,score};
+   }
+  return best;
+ }
+ const diffs=kinds.map(kind0=>{
+  let kind=kind0,land=null;
+  // pick an object that can actually show this kind of change; for a
+  // move or an extra copy the landing must clear its neighbours too
+  let oi=idx.find(i=>{
+   if(used.has(i))return false;
+   const o=objs[i];
+   if(kind==='sign')return o.type==='sign';
+   if(o.type==='sign')return kind==='missing';
+   if(kind==='flipped')return FLIPPABLE.has(o.type)&&(!['butterfly','stall'].includes(o.type)||colourDist(o.c,o.c2)>80);
+   if(kind==='colour')return !['snowman','clock'].includes(o.type)&&PALETTE.some(c=>colourDist(c,o.c)>190);
+   if(kind==='moved'||kind==='added'){land=landing(o,kind);return land&&land.minD>=30;}
+   return true;
+  });
+  if(oi===undefined){ // relax the landing clearance, never the visibility rules
+   oi=idx.find(i=>!used.has(i)&&objs[i].type!=='sign'
+     &&(kind!=='flipped'||(FLIPPABLE.has(objs[i].type)&&(!['butterfly','stall'].includes(objs[i].type)||colourDist(objs[i].c,objs[i].c2)>80)))
+     &&(kind!=='colour'||(!['snowman','clock'].includes(objs[i].type)&&PALETTE.some(c=>colourDist(c,objs[i].c)>190))));
+   if(oi===undefined){oi=idx.find(i=>!used.has(i)&&objs[i].type!=='sign');kind='resized';}
+   if(kind==='moved'||kind==='added')land=landing(objs[oi],kind);
+  }
   used.add(oi);const o=objs[oi];
-  // an extra sign board lands half over the original (96px board, 39px
-  // step) and both texts become illegible: signs change words instead
+  // an extra sign board lands half over the original and both texts
+  // become illegible: signs change words or wash away, nothing else
   if(o.type==='sign'&&kind!=='missing')kind='sign';
   const d={oi,kind,x:o.x,y:o.y,r:0.055,found:false,label:''};
   if(kind==='colour'){const far=PALETTE.filter(c=>colourDist(c,o.c)>190);
    d.to=pick(r,far.length?far:PALETTE.filter(c=>c!==o.c));d.label=`${cap(o.type)} repainted`;}
   if(kind==='missing')d.label=`${cap(o.type)} washed away`;
   if(kind==='added'||kind==='moved'){
-   // step into the wider gap: a bigger, clearer displacement that does
-   // not shove the prop into its neighbour
-   let lg=9,rg=9;objs.forEach((q,qi)=>{if(qi!==oi&&q.row===o.row){
-    if(q.x<o.x)lg=Math.min(lg,o.x-q.x);else rg=Math.min(rg,q.x-o.x);}});
-   let sgn=lg<rg?1:-1;if(o.x>0.85)sgn=-1;if(o.x<0.15)sgn=1;
-   d.dx=sgn*0.065;d.dy=kind==='added'?0.032:-0.045; // extra copies stay on the front terrace, not in the water
+   if(!land)land=landing(o,kind);
+   d.dx=land.dx;d.dy=land.dy;
    d.label=kind==='added'?`Extra ${o.type}`:`${cap(o.type)} shifted`;}
   if(kind==='resized')d.label=`${cap(o.type)} swelled`;
   if(kind==='sign'){d.to=pick(r,ch.signs.filter(s=>s!==o.sign));d.label=`Sign: ${d.to}`;}
   if(kind==='flipped')d.label=`${cap(o.type)} turned`;
+  chosen.push(d);
   return d;
  });
  // guarantee one readable sign-text change per scene
  if(!diffs.some(d=>d.kind==='sign')){
   let d=diffs.find(d=>objs[d.oi].type==='sign');
-  if(!d){const si=objs.findIndex(o=>o.type==='sign'&&!diffs.some(x=>x.oi===objs.indexOf(o)));
+  if(!d){const si=objs.findIndex((o,i)=>o.type==='sign'&&!diffs.some(x=>x.oi===i));
    if(si>=0){d=diffs[diffs.length-1];d.oi=si;d.x=objs[si].x;d.y=objs[si].y;delete d.dx;delete d.dy;}}
   if(d){const o=objs[d.oi];d.kind='sign';delete d.dx;delete d.dy;
    d.to=pick(r,ch.signs.filter(x=>x!==o.sign));d.label=`Sign: ${d.to}`;}}
- // two identical evidence chips ("Bowl washed away" twice) read as a
- // bug, not as two finds: the second one says so
+ // identical evidence chips ("Bowl washed away" twice) read as a bug,
+ // not as two finds: repeats say so, however many there are
  const seenLabels=new Set();
- diffs.forEach(d=>{if(seenLabels.has(d.label))d.label+=' again';seenLabels.add(d.label);});
+ diffs.forEach(d=>{while(seenLabels.has(d.label))d.label+=' again';seenLabels.add(d.label);});
  return {chapter,variant,ch,objs,diffs,name:ch.scenes[variant]};
 }
 // Where a difference sits in each picture: the changed spot in the second
@@ -106,4 +180,4 @@ function makeScene(chapter,variant){
 function diffPos(d,side){return side===1&&(d.kind==='moved'||d.kind==='added')
  ?{x:d.x+d.dx,y:d.y+d.dy}:{x:d.x,y:d.y};}
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-export { CHAPTERS, makeScene, diffPos, rng };
+export { CHAPTERS, makeScene, diffPos, rng, chapterDiffCount };

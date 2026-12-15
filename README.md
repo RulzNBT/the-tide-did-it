@@ -3,12 +3,18 @@
 Spot-the-difference investigation for make.fun: Madame Brine, the Tide
 Warden, passed through each scene and quietly changed things — and she
 keeps raising the water while you hunt, calling a wave every fifty
-seconds that steals five seconds of tide clock. 512 scenes in 16
+seconds that steals five seconds of tide clock. 1,024 scenes in 32
 chapters — Harbor Dawn, Night Market, Conservatory, Night Train, Coral
 Reef, Snow Village, Autumn Orchard, Desert Oasis, Bamboo Grove,
 Carnival Lights, Observatory Library, Volcano Springs, Waterfall
-Grotto, Aurora Tundra, Jungle Temple and Crystal Cavern — hiding 12 to
-18 fair differences a scene, 7,872 in all, every one named in the
+Grotto, Aurora Tundra, Jungle Temple, Crystal Cavern, Mangrove
+Boardwalk, Clockwork Arcade, Lavender Fields, Glacier Fjord, Rose
+Garden Maze, Sky Lantern Hill, Mushroom Forest, Salt Flat Mirage,
+Firefly Marsh, Ancient Aqueduct, Cherry Blossom Canal, Sunflower
+Farm, Velvet Theatre, Honeycomb Apiary, Rainforest Canopy and
+Starlight Vineyard — each chapter its own painted landmark, hiding 16
+to 30 fair differences a scene (23 on average), 23,552 in all, every
+one named in the
 evidence log when proven. Sixteen modes: Story (wrong clicks raise the
 water and cost 8 seconds), Zen (no clock, no costs), Blitz (half the
 clock, double gains), Lantern (both pictures in darkness except a lit
@@ -23,10 +29,10 @@ gambits let you stake tide-clock seconds up front for a score
 multiplier if the condition — flawless, unaided, swift, a long streak,
 a fast opening, a comeback — still holds when the case is proven; fail
 and Madame Brine keeps the stake. A compass hint circles one change, a
-2.2x loupe inspects either picture, and the tide atlas maps all 512
-scenes with a painted thumbnail of every chapter. Each chapter hides
-more differences on a tighter clock with fewer hints (205s/3 hints down
-to 145s/1); progress and best scores persist, missed changes are
+2.2x loupe inspects either picture, and the tide atlas maps all 1,024
+scenes with a painted thumbnail of every one of the 32 chapters. Each
+chapter hides more differences on a tighter clock with fewer hints
+(275s/3 hints down to 235s/1); progress and best scores persist, missed changes are
 revealed when Brine wins, and the game resumes where you left off.
 
 Run locally: `node serve.ts`, then open http://localhost:8080
