@@ -20,7 +20,7 @@ const SHOT=qs.get('shot');
 // ---------- state ----------
 let sceneIdx=0,scene=makeScene(0,0),score=0,streak=0,wrong=0,timeLeft=150,playing=true,paused=false;
 const store={get(k){try{return localStorage.getItem(k);}catch{return null;}},
- set(k,v){try{store.set(k,v);}catch{}},
+ set(k,v){try{localStorage.setItem(k,v);}catch{}},
  json(k,fb){try{const v=JSON.parse(store.get(k));return v??fb;}catch{return fb;}}};
 let muted=store.get('tide-muted')==='1';
 let hints=3,hintsUsed=0,timeBonus=0,sceneTime=180,loupe=false,atlasOpen=false,helpOpen=false,mode=store.get('tide-mode')||'story',mouse={x:640,y:360},aim={x:0.3,y:0.45,panel:0},hintMark=null,toast='',toastT=0,shake=0,splashes=[],won=false;
@@ -37,8 +37,10 @@ const hintCost=()=>rules().hint;
 let aimVisible=false,lastTickSec=150;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const setStatus=s=>{document.getElementById('status').textContent=s;};
-let cleared=new Set(store.json('tide-cleared-v6',[]));
-let bestScores=store.json('tide-best-v6',{});
+const clearedRaw=store.json('tide-cleared-v6',[]);
+let cleared=new Set(Array.isArray(clearedRaw)?clearedRaw.filter(v=>Number.isInteger(v)&&v>=0&&v<1024):[]);
+const bestRaw=store.json('tide-best-v6',{});
+let bestScores=(bestRaw&&typeof bestRaw==='object'&&!Array.isArray(bestRaw))?bestRaw:{};
 const foundCount=()=>scene.diffs.filter(d=>d.found).length;
 const TOTAL_SCENES=1024, PER_CHAPTER=32;
 const chapterDiffs=chapterDiffCount;
@@ -1488,7 +1490,7 @@ function drawPanel(p,side){
   const lx=Math.max(p.x+70,Math.min(p.x+p.w-70,mx));
   const ly=my<p.y+120?my+72:my-88;
   rr(lx-62,ly,124,26,13);ctx.fillStyle='rgba(90,16,16,0.92)';ctx.fill();
-  txt('🧭 HINT −10s',lx,ly+14,14,'#ffd9d9');}
+  txt(hintCost()?'🧭 HINT −10s':'🧭 HINT',lx,ly+14,14,'#ffd9d9');}
  ctx.restore();
 }
 // Madame Brine herself, painted: wave-crest hat, teal coat, lantern.
@@ -1999,6 +2001,7 @@ if(SHOT){
  if(cleared.size===0){toast='Click either picture where Madame Brine changed something — ? for help';toastT=5;}
  let last=performance.now();
  (function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(playing&&!paused&&!won&&!atlasOpen&&!gambitOpen&&!helpOpen&&mode==='zen')sceneElapsed+=dt;
   if(playing&&!paused&&!won&&!atlasOpen&&!gambitOpen&&!helpOpen&&mode!=='zen'&&timeLeft>0){
    const drain=(rules().drain||1)+(rules().drainPerFind?foundCount()*rules().drainPerFind:0);
    timeLeft=Math.max(0,timeLeft-dt*drain);sceneElapsed+=dt;
@@ -2023,5 +2026,6 @@ window.__tide={get scene(){return scene;},loadScene,trySpot,takeGambit,cycleMode
  get score(){return score;},get timeLeft(){return timeLeft;},get mode(){return mode;},
  get activeGambit(){return activeGambit;},get gambitBonus(){return gambitBonus;},
  get won(){return won;},get wrong(){return wrong;},get hints(){return hints;},
+ get clearedSize(){return cleared.size;},get sceneElapsed(){return sceneElapsed;},
  setMode(m){if(MODE_RULES[m]){mode=m;loadScene(sceneIdx);}},
  openGambits(){gambitOpen=true;},openAtlas(){atlasOpen=true;},openHelp(){helpOpen=true;}};
