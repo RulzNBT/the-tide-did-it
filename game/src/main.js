@@ -10,6 +10,7 @@
 import { CHAPTERS, makeScene, diffPos, rng, chapterDiffCount } from './scenes.js';
 import { MODE_RULES, GAMBITS, WARDEN_TAUNTS, chapterClock, chapterHints, gambitHolds } from './rules.js';
 import { createAudio } from './audio.js';
+import { CHAPTER_ART, SHAPES } from './chapter-art.js';
 const cv=document.getElementById('game');let ctx=cv.getContext('2d');
 const W=1280,H=720;let DPR=1;
 function fit(){DPR=Math.min(devicePixelRatio||1,2);cv.width=W*DPR;cv.height=H*DPR;}
@@ -107,12 +108,222 @@ function txt(s,x,y,size,c,align='center',weight=700,font='Georgia,serif'){ctx.fi
 function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;
  r=Math.min(255,Math.max(0,Math.round(r*f)));g=Math.min(255,Math.max(0,Math.round(g*f)));b=Math.min(255,Math.max(0,Math.round(b*f)));
  return `rgb(${r},${g},${b})`;}
+// ---------- unique chapter composition ----------
+// Each chapter paints its own stage (chapter-art.js): a large free
+// motif silhouette behind the landmark, its own horizon rhythm, its
+// own ground material and route, and its own light. All of it is
+// seeded from chapter+variant and identical in both pictures, so the
+// composition itself can never fake or hide a difference.
+function smoothPath(pts,cx,cy,w,h,close){
+ const P=pts.map(([px,py])=>[cx+(px-0.5)*w,cy+(py-0.5)*h]);
+ ctx.beginPath();
+ if(close){const n=P.length;
+  ctx.moveTo((P[0][0]+P[n-1][0])/2,(P[0][1]+P[n-1][1])/2);
+  for(let i=0;i<n;i++){const p=P[i],q=P[(i+1)%n];
+   ctx.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2);}
+  ctx.closePath();
+ }else{ctx.moveTo(P[0][0],P[0][1]);
+  for(let i=1;i<P.length-1;i++)
+   ctx.quadraticCurveTo(P[i][0],P[i][1],(P[i][0]+P[i+1][0])/2,(P[i][1]+P[i+1][1])/2);
+  ctx.lineTo(P[P.length-1][0],P[P.length-1][1]);}
+}
+function drawMotif(art,cx,cy,h,alpha,seed){
+ const shape=SHAPES[art.motif],w=h*0.92;
+ ctx.save();ctx.translate(cx,cy);ctx.rotate(art.motifAt[3]);ctx.translate(-cx,-cy);
+ const g=ctx.createLinearGradient(cx,cy-h/2,cx,cy+h/2);
+ g.addColorStop(0,shadeAny(art.tint,1.45));g.addColorStop(1,shadeAny(art.tint,0.62));
+ ctx.globalAlpha=alpha;
+ if(shape.mode==='fill'){
+  // a dark offset shadow first, so the free silhouette reads as a
+  // painted shape in the scene and not as a wash over the sky
+  ctx.globalAlpha=alpha*0.75;smoothPath(shape.pts,cx+h*0.03,cy+h*0.04,w,h,true);
+  ctx.fillStyle=shadeAny(art.tint,0.42);ctx.fill();
+  ctx.globalAlpha=alpha;smoothPath(shape.pts,cx,cy,w,h,true);
+  ctx.fillStyle=g;ctx.fill();
+  ctx.globalAlpha=Math.min(0.95,alpha*1.7);ctx.strokeStyle=shadeAny(art.tint,0.45);
+  ctx.lineWidth=Math.max(2.4,h*0.016);ctx.setLineDash([h*0.11,h*0.03,h*0.05,h*0.025]);
+  ctx.stroke();ctx.setLineDash([]);
+  ctx.globalAlpha=alpha*0.9;ctx.strokeStyle='rgba(255,246,220,0.85)';
+  ctx.lineWidth=1.8;smoothPath(shape.pts,cx-3,cy-3,w,h,true);ctx.stroke();
+  if(paintDetail<0.5){ctx.restore();ctx.globalAlpha=1;return;}
+  ctx.save();smoothPath(shape.pts,cx,cy,w,h,true);ctx.clip();
+  const r=rng(seed);
+  if(shape.detail==='bands')for(let i=0;i<7;i++){
+   ctx.globalAlpha=Math.min(0.9,alpha*1.5);ctx.strokeStyle=i%2?'rgba(255,246,220,0.8)':shadeAny(art.tint,0.55);
+   ctx.lineWidth=h*0.02;ctx.beginPath();
+   const by=cy-h*0.36+i*h*0.12;
+   ctx.moveTo(cx-w*0.52,by);
+   ctx.quadraticCurveTo(cx,by+((i%3)-1)*h*0.05,cx+w*0.52,by+((i%2)?h*0.03:-h*0.03));
+   ctx.stroke();}
+  else if(shape.detail==='dots')for(let i=0;i<46;i++){
+   ctx.globalAlpha=alpha*(0.5+r()*0.6);
+   ctx.fillStyle=r()<0.6?'rgba(255,246,220,0.9)':shadeAny(art.tint,1.7);
+   ctx.beginPath();ctx.arc(cx+(r()-0.5)*w*0.86,cy+(r()-0.5)*h*0.86,1.6+r()*h*0.016,0,7);ctx.fill();}
+  else if(shape.detail==='rings')for(let i=1;i<6;i++){
+   ctx.globalAlpha=Math.min(0.9,alpha*1.5);ctx.strokeStyle=i%2?'rgba(255,246,220,0.85)':shadeAny(art.tint,0.55);
+   ctx.lineWidth=h*0.018;ctx.beginPath();
+   ctx.ellipse(cx,cy,w*0.09*i,h*0.09*i,0.2,0,7);ctx.stroke();}
+  else if(shape.detail==='veins')for(let i=0;i<9;i++){
+   ctx.globalAlpha=Math.min(0.9,alpha*1.5);ctx.strokeStyle='rgba(255,246,220,0.8)';
+   ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(cx,cy+h*0.46);
+   ctx.quadraticCurveTo(cx+(i-4)*w*0.09,cy,cx+(i-4)*w*0.13,cy-h*0.42);ctx.stroke();}
+  else if(shape.detail==='spokes')for(let i=0;i<8;i++){const a=i*Math.PI/4+0.3;
+   ctx.globalAlpha=Math.min(0.9,alpha*1.5);ctx.strokeStyle='rgba(255,246,220,0.85)';
+   ctx.lineWidth=h*0.016;ctx.beginPath();ctx.moveTo(cx,cy);
+   ctx.lineTo(cx+Math.cos(a)*w*0.48,cy+Math.sin(a)*h*0.48);ctx.stroke();}
+  ctx.restore();
+ }else{ // open painted stroke motif: fern, coral, bamboo, aurora…
+  ctx.lineCap='round';
+  const branches=shape.detail==='veins'?7:shape.detail==='spokes'?1:5;
+  for(let b=0;b<branches;b++){
+   const spread=branches===1?0:(b/(branches-1)-0.5);
+   ctx.save();ctx.translate(cx,cy+h*0.48);ctx.rotate(spread*0.85);
+   ctx.scale(1-spread*spread*0.55,1-spread*spread*0.4);ctx.translate(-cx,-(cy+h*0.48));
+   ctx.globalAlpha=alpha*(1-Math.abs(spread)*0.45);
+   ctx.strokeStyle=shadeAny(art.tint,b%2?1.25:0.78);
+   ctx.lineWidth=Math.max(3,h*0.035*(1-Math.abs(spread)*0.5));
+   smoothPath(shape.pts,cx,cy,w,h,false);ctx.stroke();
+   ctx.globalAlpha=alpha*0.7;ctx.strokeStyle='rgba(255,246,220,0.75)';
+   ctx.lineWidth=1.8;smoothPath(shape.pts,cx-3,cy-3,w,h,false);ctx.stroke();
+   if(shape.detail==='veins'||shape.detail==='bands'){
+    const r=rng(seed+b*17);
+    for(let i=0;i<8;i++){const t=i/8,px=cx+(r()-0.5)*w*0.2,py=cy+h*(0.4-t*0.8);
+     ctx.globalAlpha=alpha*0.75;ctx.fillStyle=shadeAny(art.tint,1.35);
+     ctx.beginPath();ctx.ellipse(px+(i%2?w*0.09:-w*0.09),py,w*0.1*(1-t*0.5),h*0.02,(i%2?0.6:-0.6),0,7);ctx.fill();}}
+   ctx.restore();}
+  if(shape.detail==='spokes'){ctx.globalAlpha=alpha;
+   ctx.strokeStyle=shadeAny(art.tint,1.2);ctx.lineWidth=h*0.02;
+   ctx.beginPath();ctx.arc(cx,cy,w*0.16,0,7);ctx.stroke();
+   for(let i=0;i<8;i++){const a=i*Math.PI/4;
+    ctx.beginPath();ctx.moveTo(cx,cy);
+    ctx.lineTo(cx+Math.cos(a)*w*0.46,cy+Math.sin(a)*h*0.46);ctx.stroke();}}
+ }
+ ctx.restore();ctx.globalAlpha=1;
+}
+// The chapter's ground: contour bands following its own curve, its
+// own route through the picture, and its own material marks. This
+// replaces the shared six terrace bands every chapter used to stand on.
+function drawChapterGround(x,y,w,h,sc){
+ const ch=sc.ch,art=CHAPTER_ART[sc.chapter],HZ=0.34,gy=y+h*HZ;
+ const [freq,amp,phase,slope]=art.curve;
+ const gg=ctx.createLinearGradient(0,gy,0,y+h);
+ gg.addColorStop(0,shade(ch.ground,1.28));gg.addColorStop(0.55,shade(ch.ground,1.02));
+ gg.addColorStop(1,shade(ch.ground,0.82));
+ ctx.fillStyle=gg;ctx.fillRect(x,gy,w,h*(1-HZ));
+ const contour=(f,seedOff)=>{ctx.beginPath();ctx.moveTo(x,y+h*f);
+  for(let i=0;i<=14;i++){const px=x+w*i/14;
+   const py=y+h*f+Math.sin(i/14*Math.PI*freq+phase+seedOff)*h*0.016*amp
+    +slope*(i/14-0.5)*h*0.05;
+   ctx.lineTo(px,py);} };
+ // organic contour bands, rhythm and slope unique to the chapter
+ [0.44,0.54,0.64,0.74,0.84,0.915].forEach((f,ri)=>{
+  ctx.fillStyle=ri%2?'rgba(255,240,205,0.09)':'rgba(20,14,8,0.12)';
+  contour(f,ri*0.7);ctx.lineTo(x+w,y+h*(f+0.055));ctx.lineTo(x,y+h*(f+0.055));
+  ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(255,246,220,0.35)';ctx.lineWidth=1.8;
+  contour(f,ri*0.7);ctx.stroke();});
+ const r=rng(sc.chapter*131+sc.variant*29+11);
+ // the chapter's route: pier, rails, spiral, canal, maze, ring…
+ const route=art.path;
+ ctx.save();ctx.beginPath();ctx.rect(x,gy,w,h*(1-HZ));ctx.clip();
+ if(route==='rails'||route==='aisle'||route==='arcade'){
+  for(const s of[-1,1]){ctx.strokeStyle='rgba(255,240,205,0.4)';ctx.lineWidth=3;
+   ctx.beginPath();ctx.moveTo(x+w*(0.5+s*0.05),gy);
+   ctx.lineTo(x+w*(0.5+s*0.42),y+h);ctx.stroke();}
+  for(let i=0;i<9;i++){const t=i/8,py=gy+Math.pow(t,1.6)*h*0.62;
+   ctx.strokeStyle='rgba(30,22,14,0.4)';ctx.lineWidth=2+t*4;
+   ctx.beginPath();ctx.moveTo(x+w*(0.5-0.05-t*0.37),py);
+   ctx.lineTo(x+w*(0.5+0.05+t*0.37),py);ctx.stroke();}
+ }else if(route==='spiral'||route==='ring'||route==='maze'){
+  ctx.strokeStyle='rgba(255,240,205,0.3)';
+  for(let i=0;i<4;i++){ctx.lineWidth=5-i*0.7;ctx.beginPath();
+   ctx.ellipse(x+w*0.5,y+h*0.68,w*(0.44-i*0.1),h*(0.26-i*0.055),slope*0.4,0,7);ctx.stroke();}
+ }else if(route==='rows'||route==='fieldrow'||route==='farmrow'||route==='vinerow'){
+  for(let i=0;i<9;i++){const fx=x+w*(0.06+i*0.11);
+   ctx.strokeStyle=i%2?'rgba(255,240,205,0.26)':'rgba(20,30,16,0.3)';
+   ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x+w*0.5+(fx-x-w*0.5)*0.24,gy);
+   ctx.lineTo(fx+slope*w*0.2,y+h);ctx.stroke();}
+ }else{ // a winding band: pier, alley, channel, drift, crest, canal…
+  const bend=(phase%1-0.5)*w*0.5;
+  ctx.fillStyle='rgba(255,240,205,0.13)';ctx.beginPath();
+  ctx.moveTo(x+w*0.44,gy);
+  ctx.bezierCurveTo(x+w*0.44+bend,y+h*0.55,x+w*0.56-bend,y+h*0.76,x+w*0.34,y+h);
+  ctx.lineTo(x+w*0.72,y+h);
+  ctx.bezierCurveTo(x+w*0.62-bend,y+h*0.76,x+w*0.58+bend,y+h*0.55,x+w*0.56,gy);
+  ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(255,246,220,0.35)';ctx.lineWidth=2;ctx.stroke();}
+ // material marks: each chapter's ground is worked differently
+ const marks=Math.round(150*paintDetail);
+ for(let i=0;i<marks;i++){
+  const gx=x+r()*w,gyy=gy+6+r()*h*0.58,sz=3+r()*7,t=r();
+  ctx.globalAlpha=0.24+r()*0.32;
+  switch(art.ground){
+   case 'planks':case 'stageboards':case 'boardwalk':case 'marshwalk':case 'bridgewalk':
+    ctx.strokeStyle='rgba(40,26,14,0.8)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(gx,gyy);ctx.lineTo(gx+sz*3.2,gyy+sz*0.3);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(gx+sz,gyy-2);ctx.lineTo(gx+sz,gyy+3);ctx.stroke();break;
+   case 'cobble':case 'stoneslab':case 'mossstone':case 'wetstone':
+    ctx.strokeStyle='rgba(24,20,16,0.75)';ctx.lineWidth=1.7;
+    ctx.beginPath();ctx.ellipse(gx,gyy,sz*1.7,sz*0.8,r()*0.6,0,7);ctx.stroke();break;
+   case 'leaf':case 'bambooleaf':case 'canopyleaf':
+    ctx.fillStyle=t<0.5?shadeAny(art.tint,1.5):'#ffe9a8';
+    ctx.beginPath();ctx.ellipse(gx,gyy,sz*1.5,sz*0.5,r()*3,0,7);ctx.fill();break;
+   case 'rails':
+    ctx.fillStyle='rgba(210,220,230,0.9)';ctx.fillRect(gx,gyy,sz*0.5,2.4);break;
+   case 'sandripple':case 'dune':case 'ash':
+    ctx.strokeStyle='rgba(255,246,220,0.85)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(gx,gyy,sz*1.8,Math.PI*1.08,Math.PI*1.92);ctx.stroke();break;
+   case 'snow':case 'iceshard':case 'icecrack':
+    ctx.strokeStyle='rgba(255,255,255,0.95)';ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(gx-sz,gyy);ctx.lineTo(gx+sz,gyy+sz*0.4);
+    ctx.moveTo(gx,gyy-sz*0.5);ctx.lineTo(gx+sz*0.4,gyy+sz*0.7);ctx.stroke();break;
+   case 'orchardrows':case 'lavenderrows':case 'seedrows':case 'vinerows':
+    ctx.fillStyle=t<0.55?shadeAny(art.tint,1.45):ch.accent;
+    ctx.beginPath();ctx.arc(gx,gyy,2+r()*3.4,0,7);ctx.fill();
+    ctx.strokeStyle='rgba(30,50,26,0.8)';ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(gx,gyy+3);ctx.lineTo(gx,gyy+8);ctx.stroke();break;
+   case 'confetti':case 'petal':case 'petalcanal':
+    ctx.fillStyle=['#ffd166','#e86a92','#7fc98f','#f4f1de'][Math.floor(r()*4)];
+    ctx.save();ctx.translate(gx,gyy);ctx.rotate(r()*3);
+    ctx.fillRect(-sz*0.7,-1.6,sz*1.4,3.2);ctx.restore();break;
+   case 'carpet':
+    ctx.strokeStyle=ch.accent;ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.moveTo(gx,gyy-sz);ctx.lineTo(gx+sz,gyy);
+    ctx.lineTo(gx,gyy+sz);ctx.lineTo(gx-sz,gyy);ctx.closePath();ctx.stroke();break;
+   case 'facet':case 'saltpoly':case 'honeycomb':case 'brassplate':
+    ctx.strokeStyle=art.ground==='honeycomb'?'rgba(140,90,20,0.85)':'rgba(255,246,220,0.8)';
+    ctx.lineWidth=1.8;ctx.beginPath();
+    for(let k=0;k<6;k++){const a=k*Math.PI/3+r()*0.3;
+     const px=gx+Math.cos(a)*sz*1.5,py=gyy+Math.sin(a)*sz;
+     k?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+    ctx.closePath();ctx.stroke();break;
+   case 'sporedot':case 'hillgrass':
+    ctx.fillStyle=ch.accent;ctx.beginPath();ctx.arc(gx,gyy,1.8+r()*2.6,0,7);ctx.fill();
+    ctx.strokeStyle='rgba(30,60,36,0.8)';ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(gx,gyy+4);ctx.lineTo(gx-3,gyy-4);
+    ctx.moveTo(gx,gyy+4);ctx.lineTo(gx+3,gyy-5);ctx.stroke();break;
+   case 'mudroot':case 'marshwater':
+    ctx.strokeStyle='rgba(30,44,36,0.85)';ctx.lineWidth=2.4;
+    ctx.beginPath();ctx.moveTo(gx,gyy+6);
+    ctx.quadraticCurveTo(gx+sz,gyy-4,gx+sz*2.2,gyy+4);ctx.stroke();break;
+   default:
+    ctx.fillStyle='rgba(255,246,220,0.8)';
+    ctx.beginPath();ctx.ellipse(gx,gyy,sz*1.5,sz*0.55,0,0,7);ctx.fill();
+  }}
+ ctx.globalAlpha=1;ctx.restore();
+ // thick directional paint over the ground, following the chapter slope
+ for(let i=0;i<(paintDetail<0.5?0:70);i++){const gx=x+r()*w,gyy=gy+r()*h*0.58,len=16+r()*52;
+  ctx.globalAlpha=0.06+r()*0.1;
+  ctx.fillStyle=r()<0.4?shade(ch.ground,1.32+r()*0.3):r()<0.72?shade(ch.ground,0.62+r()*0.25):art.tint;
+  ctx.beginPath();ctx.ellipse(gx,gyy,len/2,2+r()*4,slope*0.55+(r()-0.5)*0.3,0,7);ctx.fill();}
+ ctx.globalAlpha=1;
+}
 // ---------- scene background ----------
 // The horizon sits high (0.34) so the six prop rows stand on terraced
 // terrain instead of floating on piers in the sky. Every seeded layer
 // is identical in both panels: texture must never fake a difference.
 function drawBG(x,y,w,h,sc,side){
- const ch=sc.ch,HZ=0.34,g=ctx.createLinearGradient(0,y,0,y+h);
+ const ch=sc.ch,art=CHAPTER_ART[sc.chapter],HZ=0.34,g=ctx.createLinearGradient(0,y,0,y+h);
  g.addColorStop(0,ch.sky[0]);g.addColorStop(0.4,ch.sky[1]);g.addColorStop(1,ch.sky[2]);
  ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
  const tr=rng(sc.chapter*101+sc.variant*17+3);
@@ -158,12 +369,19 @@ function drawBG(x,y,w,h,sc,side){
   ctx.beginPath();ctx.ellipse(bx,by,len/2,2.2+tr()*4.6,(tr()-0.5)*0.22,0,7);ctx.fill();}
  ctx.globalAlpha=1;
  const r=rng(sc.chapter*31+sc.variant*7+5);
- // three receding painted ridges behind the landmark layer
- for(let layer=0;layer<3;layer++){const base=y+h*(0.30+layer*0.035),amp=h*(0.11-layer*0.025);
-  ctx.fillStyle=shadeAny(ch.far,1.55-layer*0.28);ctx.globalAlpha=0.34+layer*0.2;
+ // three receding painted ridges behind the landmark layer, each
+ // chapter with its own horizon rhythm: frequency, amplitude, phase
+ // and slope from its composition, so no two skylines repeat
+ for(let layer=0;layer<3;layer++){const base=y+h*(0.30+layer*0.035),
+   amp=h*(0.11-layer*0.025)*art.curve[1]*1.6;
+  ctx.fillStyle=shadeAny(layer===1?art.tint:ch.far,1.55-layer*0.28);
+  ctx.globalAlpha=0.3+layer*0.2;
   ctx.beginPath();ctx.moveTo(x,base);
-  for(let i=0;i<=12;i++){const px=x+w*i/12;
-   ctx.quadraticCurveTo(px-w/24,base-amp*(0.4+((i*41+layer*17+sc.variant*3)%10)/9),px,base-amp*((i*29+layer*11)%7)/10);}
+  for(let i=0;i<=24;i++){const t=i/24,px=x+w*t;
+   const py=base-amp*(0.45+0.4*Math.sin(t*Math.PI*art.curve[0]+art.curve[2]+layer*1.3)
+    +0.18*Math.sin(t*Math.PI*(art.curve[0]*2.7)+art.curve[2]*2))
+    +art.curve[3]*(t-0.5)*h*0.06;
+   ctx.lineTo(px,py);}
   ctx.lineTo(x+w,y+h*(HZ+0.04));ctx.lineTo(x,y+h*(HZ+0.04));ctx.closePath();ctx.fill();}
  ctx.globalAlpha=1;
  const hz=ctx.createLinearGradient(0,y+h*0.2,0,y+h*0.42);
@@ -171,7 +389,7 @@ function drawBG(x,y,w,h,sc,side){
  ctx.fillStyle=hz;ctx.fillRect(x,y+h*0.2,w,h*0.22);
  const indoor=[3,10,15,17,28].includes(sc.chapter);
  // sun / moon with halo (never indoors: a library with weather is a bug)
- const sx=x+w*(0.14+((sc.chapter*37+sc.variant*11)%72)/100),sy=y+h*(0.08+((sc.chapter*13+sc.variant*7)%9)/100);
+ const sx=x+w*art.light[0],sy=y+h*art.light[1]; // the chapter's own light
  const halo=ctx.createRadialGradient(sx,sy,4,sx,sy,90);halo.addColorStop(0,'rgba(255,240,200,0.85)');halo.addColorStop(1,'rgba(255,240,200,0)');
  if(!indoor){ctx.fillStyle=halo;ctx.fillRect(sx-90,sy-90,180,180);circ(sx,sy,24,'#fff3d6');circ(sx-8,sy-5,4,'rgba(220,190,150,.6)');circ(sx+9,sy+8,3,'rgba(220,190,150,.5)');}
  for(let i=0;i<(indoor?0:7);i++){const cx=x+r()*w,cy=y+r()*h*0.22,cw=34+r()*34;
@@ -185,16 +403,21 @@ function drawBG(x,y,w,h,sc,side){
  // diagonal light shafts and distant birds: air between the layers,
  // seeded identical in both panels so neither can fake a difference
  ctx.fillStyle='rgba(255,240,200,0.055)';
- for(let k=0;k<4;k++){const rx=x+w*(0.08+k*0.26);
-  ctx.beginPath();ctx.moveTo(rx,y);ctx.lineTo(rx+52,y);ctx.lineTo(rx+150,y+h*0.62);ctx.lineTo(rx+58,y+h*0.62);ctx.closePath();ctx.fill();}
+ for(let k=0;k<4;k++){const rx=x+w*(0.08+k*0.26),lean=(0.5-art.light[0])*w*0.55;
+  ctx.beginPath();ctx.moveTo(rx,y);ctx.lineTo(rx+52,y);
+  ctx.lineTo(rx+58+lean,y+h*0.62);ctx.lineTo(rx-34+lean,y+h*0.62);ctx.closePath();ctx.fill();}
  ctx.strokeStyle='rgba(20,34,44,0.55)';ctx.lineWidth=2.2;
  for(let k=0;k<([2,3,4,10,15,17,28].includes(sc.chapter)?0:6);k++){const bx=x+w*(0.08+r()*0.84),by=y+h*(0.05+r()*0.16),bs=5+r()*6;
   ctx.beginPath();ctx.moveTo(bx-bs,by);ctx.quadraticCurveTo(bx-bs*0.4,by-bs*0.7,bx,by);
   ctx.quadraticCurveTo(bx+bs*0.4,by-bs*0.7,bx+bs,by);ctx.stroke();}
- // distant silhouette along the horizon
- ctx.fillStyle=ch.far;ctx.beginPath();ctx.moveTo(x,y+h*HZ);
- for(let i=0;i<=8;i++){const px=x+w*i/8;ctx.lineTo(px,y+h*(0.2+((i*37+sc.chapter*13)%10)/55));ctx.lineTo(px+w/16,y+h*HZ);}
- ctx.lineTo(x+w,y+h*HZ);ctx.closePath();ctx.globalAlpha=0.7;ctx.fill();ctx.globalAlpha=1;
+ // midground silhouette along the horizon, cut to the chapter's own
+ // rhythm — smooth swell, sawtooth, or broken steps by its curve
+ ctx.fillStyle=shadeAny(art.tint,0.8);ctx.beginPath();ctx.moveTo(x,y+h*HZ);
+ for(let i=0;i<=28;i++){const t=i/28,px=x+w*t;
+  const swell=0.5+0.5*Math.sin(t*Math.PI*art.curve[0]*1.7+art.curve[2]*1.6);
+  const jag=art.curve[0]>=6?((i%2)?0.5:-0.5)*0.35:0;
+  ctx.lineTo(px,y+h*(HZ-0.035-art.curve[1]*0.13*(swell+jag)-art.curve[3]*(t-0.5)*0.05));}
+ ctx.lineTo(x+w,y+h*HZ);ctx.closePath();ctx.globalAlpha=0.55;ctx.fill();ctx.globalAlpha=1;
  // chapter landmark layer: each of the thirty-two chapters its own place
  const gy0=y+h*HZ;
  if(sc.chapter===4){ // reef: rock arches, coral heads, light rays
@@ -583,52 +806,31 @@ function drawBG(x,y,w,h,sc,side){
     tri(px,gy0,44,h*0.24,'#2f6d4f');tri(px,gy0-h*0.1,34,h*0.19,'#3a8560');
     tri(px,gy0-h*0.18,22,h*0.13,'#fdfdff');});}
  }
- // midground silhouettes between landmark and props — bushes, rocks,
- // fence posts and reeds at varied heights, seeded identical in both
- // panels, so the horizon is a place and not a cut-out skyline
- for(let k=0;k<15;k++){const mx=x+w*(k/14)+(r()-0.5)*18,mh=h*(0.035+r()*0.05);
-  ctx.fillStyle=shadeAny(ch.far,1.05+r()*0.4);ctx.globalAlpha=0.75;
-  if(k%3===0){ctx.beginPath();ctx.ellipse(mx,gy0+3,20+r()*22,mh,0,Math.PI,0);ctx.fill();}
-  else if(k%3===1){ctx.fillRect(mx-3,gy0-mh,6,mh+4);circ(mx,gy0-mh-3,5,ch.accent);}
-  else{ctx.beginPath();ctx.moveTo(mx-16,gy0+4);ctx.lineTo(mx,gy0-mh);ctx.lineTo(mx+16,gy0+4);ctx.closePath();ctx.fill();}}
- ctx.globalAlpha=1;
- // terraced terrain: six wavy bands, one under each prop row, with a
- // worn path winding down — ground the props actually stand on
- const gy=gy0;const gg=ctx.createLinearGradient(0,gy,0,y+h);
- gg.addColorStop(0,shade(ch.ground,1.24));gg.addColorStop(1,shade(ch.ground,0.88));
- ctx.fillStyle=gg;ctx.fillRect(x,gy,w,h*(1-HZ));
- [0.42,0.52,0.62,0.72,0.82,0.905].forEach((f,ri)=>{
-  ctx.fillStyle=ri%2?'rgba(255,240,205,0.10)':'rgba(20,14,8,0.13)';
-  ctx.beginPath();ctx.moveTo(x,y+h*f);
-  for(let i=0;i<=10;i++){const px=x+w*i/10;
-   ctx.quadraticCurveTo(px-w/20,y+h*f+((i*37+ri*13+sc.variant)%5)-2,px,y+h*f+((i*23+ri*7)%5)-2);}
-  ctx.lineTo(x+w,y+h*(f+0.055));ctx.lineTo(x,y+h*(f+0.055));ctx.closePath();ctx.fill();
-  ctx.strokeStyle='rgba(255,246,220,0.4)';ctx.lineWidth=2;ctx.beginPath();
-  ctx.moveTo(x,y+h*f);
-  for(let i=0;i<=10;i++){const px=x+w*i/10;
-   ctx.quadraticCurveTo(px-w/20,y+h*f+((i*37+ri*13+sc.variant)%5)-2,px,y+h*f+((i*23+ri*7)%5)-2);}
-  ctx.stroke();});
- // a worn path winding from the horizon to the water, identical in
- // both panels, giving the terraces a route the eye can follow
- ctx.fillStyle='rgba(255,240,205,0.10)';
- for(let i=0;i<9;i++){const pf=i/8;
-  ell(x+w*(0.5+Math.sin(pf*4.2+sc.variant)*0.09),gy+h*(0.04+pf*0.52),26+pf*74,7+pf*9,'rgba(255,240,205,0.10)');}
+ // midground rhythm between landmark and props: the chapter motif
+ // itself at small scale along the horizon, varied in height, seeded
+ // identical in both panels — a place, not a cut-out skyline
+ for(let k=0;k<5;k++){const mx=x+w*(0.1+k*0.2)+(r()-0.5)*22;
+  drawMotif(art,mx,gy0-h*0.045,h*(0.1+((k*37+sc.chapter*11)%4)*0.022),
+   0.42,sc.chapter*613+k*41+sc.variant);}
+ // the chapter's own ground — contour rhythm, route and material
+ // from its composition, not the shared terrace bands
+ const gy=gy0;drawChapterGround(x,y,w,h,sc);
  // scattered ground detail between the props: stones, tufts, blooms —
  // seeded identical in both panels, filling the empty terrain
- for(let i=0;i<240*paintDetail;i++){const gx=x+r()*w,gyy=gy+r()*h*0.56,sz=2+r()*5;
+ for(let i=0;i<130*paintDetail;i++){const gx=x+r()*w,gyy=gy+r()*h*0.56,sz=2+r()*5;
   if(r()<0.45){ctx.fillStyle='rgba(255,246,220,0.20)';
    ctx.beginPath();ctx.ellipse(gx,gyy,sz*1.6,sz*0.55,0,0,7);ctx.fill();}
   else if(r()<0.75){ctx.strokeStyle='rgba(24,40,24,0.35)';ctx.lineWidth=1.8;
    ctx.beginPath();ctx.moveTo(gx,gyy);ctx.lineTo(gx-3,gyy-sz*1.7);
    ctx.moveTo(gx,gyy);ctx.lineTo(gx+3,gyy-sz*1.9);ctx.stroke();}
   else if(r()<0.5){ctx.globalAlpha=0.5;circ(gx,gyy,1.8,ch.accent);ctx.globalAlpha=1;}}
- for(let i=0;i<170*paintDetail;i++){const gx=x+r()*w,gyy=gy+r()*h*0.56,len=18+r()*72;
+ for(let i=0;i<90*paintDetail;i++){const gx=x+r()*w,gyy=gy+r()*h*0.56,len=18+r()*72;
   ctx.strokeStyle=r()<0.55?'rgba(255,240,205,0.10)':'rgba(20,14,8,0.12)';
   ctx.lineWidth=2+r()*4;ctx.beginPath();ctx.moveTo(gx,gyy);
   ctx.lineTo(gx+(gx-(x+w/2))*0.12+len,gyy+3+r()*5);ctx.stroke();}
  // thick terrain paint: directional impasto strokes following the
  // terraces, broken colour over the ground wash, identical both panels
- for(let i=0;i<(paintDetail<0.5?0:95);i++){const gx=x+r()*w,gyy=gy+r()*h*0.58,len=16+r()*56;
+ for(let i=0;i<(paintDetail<0.5?0:50);i++){const gx=x+r()*w,gyy=gy+r()*h*0.58,len=16+r()*56;
   ctx.globalAlpha=0.07+r()*0.11;
   ctx.fillStyle=r()<0.4?shade(ch.ground,1.3+r()*0.3):r()<0.7?shade(ch.ground,0.62+r()*0.25):ch.accent;
   ctx.beginPath();ctx.ellipse(gx,gyy,len/2,2+r()*4,(r()-0.5)*0.3,0,7);ctx.fill();}
@@ -639,6 +841,15 @@ function drawBG(x,y,w,h,sc,side){
   ell(px-pw2*0.25,py-1,pw2*0.5,2.2,'rgba(255,244,214,0.22)');
   ctx.strokeStyle='rgba(255,252,240,0.35)';ctx.lineWidth=1.4;
   ctx.beginPath();ctx.moveTo(px-pw2*0.6,py+2.5);ctx.lineTo(px+pw2*0.45,py+2.5);ctx.stroke();}
+ // the chapter's large free motif, painted over sky, landmark and
+ // ground but behind every prop: the picture's signature silhouette
+ // at a scale no prop can rival, identical in both panels
+ drawMotif(art,x+w*art.motifAt[0],y+h*art.motifAt[1],h*art.motifAt[2],
+  Math.min(0.5,art.motifAt[4]*1.35),sc.chapter*977+sc.variant*31+7);
+ // a fainter echo across the ground plane, so the motif belongs to
+ // the whole composition and not only to the sky
+ drawMotif(art,x+w*(1-art.motifAt[0]),y+h*0.74,h*art.motifAt[2]*0.6,
+  art.motifAt[4]*0.5,sc.chapter*977+sc.variant*31+101);
  // water strip at bottom with wave crests (the tide)
  const wy=y+h*0.93;ctx.fillStyle=ch.water;ctx.globalAlpha=0.9;ctx.fillRect(x,wy,w,h*0.07);ctx.globalAlpha=1;
  ctx.strokeStyle='rgba(255,255,255,0.75)';ctx.lineWidth=2;ctx.beginPath();
@@ -1110,52 +1321,28 @@ function paintPanel(p,side){
   ctx.globalAlpha=0.028+dr()*0.04;ctx.fillStyle=dr()<0.6?'#fff0c8':'#10242c';
   ctx.beginPath();ctx.ellipse(bx,by,16+dr()*46,3+dr()*6,(dr()-0.5)*0.5,0,7);ctx.fill();}
  ctx.globalAlpha=1;
- // foreground framing: painted leaves intruding from the top corners,
- // seeded identical, kept above the prop rows so no difference hides
- const fr=rng(scene.chapter*57+scene.variant*13+9);
- [[p.x,p.y,1],[p.x+p.w,p.y,-1]].forEach(([fx,fy,dir])=>{
-  for(let i=0;i<18*paintDetail;i++){const lx=fx+dir*fr()*150,ly=fy+fr()*56;
-   ctx.globalAlpha=0.10+fr()*0.22;
-   ctx.fillStyle=scene.chapter===4?(fr()<0.6?'#0f5a52':'#083a44'):(fr()<0.6?scene.ch.far:'#14231c');
-   ctx.beginPath();ctx.ellipse(lx,ly,9+fr()*20,3.5+fr()*7,dir*(0.4+fr()*0.8),0,7);ctx.fill();}
-  ctx.globalAlpha=0.38;ctx.strokeStyle=scene.chapter===4?'#083a44':'#14231c';ctx.lineWidth=4;
-  ctx.beginPath();ctx.moveTo(fx,fy+2);ctx.quadraticCurveTo(fx+dir*76,fy+14,fx+dir*146,fy+4);ctx.stroke();});
- ctx.globalAlpha=1;
- // foreground layer: the nearest ground intrudes at the bottom
- // corners in the chapter's own material — reeds, rocks, crystals,
- // petals or snowdrifts — identical in both panels, low enough that
- // no difference centre hides behind it
- const FG=[5,3,0,1,0,4,5,1,0,3,5,1,0,4,5,2,0,1,3,4,3,3,5,1,0,1,3,5,3,3,5,5];
- const fgKind=FG[scene.chapter]; // reeds/rocks/crystals/petals/snow/branches
- [[p.x,p.y+p.h,1],[p.x+p.w,p.y+p.h,-1]].forEach(([fx,fy,dir])=>{
-  const fgr=rng(scene.chapter*91+scene.variant*7+(dir>0?1:2));
-  for(let i=0;i<12*paintDetail;i++){
-   const lx=fx+dir*fgr()*170,ly=fy-fgr()*16;
-   if(fgKind===0){ctx.strokeStyle='rgba(24,52,40,0.55)';ctx.lineWidth=3;
-    ctx.beginPath();ctx.moveTo(lx,fy);ctx.quadraticCurveTo(lx+dir*8,ly-14,lx+dir*(14+fgr()*16),ly-24-fgr()*14);ctx.stroke();}
-   else if(fgKind===1){ctx.fillStyle='rgba(30,36,44,0.5)';
-    ctx.beginPath();ctx.ellipse(lx,ly,14+fgr()*26,7+fgr()*9,dir*0.3,0,7);ctx.fill();}
-   else if(fgKind===2){ctx.fillStyle=scene.ch.accent;ctx.globalAlpha=0.35+fgr()*0.3;
-    ctx.beginPath();ctx.moveTo(lx,fy);ctx.lineTo(lx+dir*7,ly-18-fgr()*20);ctx.lineTo(lx+dir*15,fy);ctx.closePath();ctx.fill();ctx.globalAlpha=1;}
-   else if(fgKind===3){ctx.globalAlpha=0.4+fgr()*0.35;
-    ell(lx,ly,9+fgr()*15,4+fgr()*6,scene.ch.accent);ctx.globalAlpha=1;}
-   else if(fgKind===4){ctx.fillStyle='rgba(250,252,255,0.55)';
-    ctx.beginPath();ctx.ellipse(lx,ly,20+fgr()*30,8+fgr()*8,0,Math.PI,0);ctx.fill();}
-   else{ctx.strokeStyle=scene.ch.far;ctx.globalAlpha=0.6;ctx.lineWidth=3.4;
-    ctx.beginPath();ctx.moveTo(lx,fy);ctx.quadraticCurveTo(lx+dir*20,ly-12,lx+dir*44,ly-20-fgr()*12);ctx.stroke();ctx.globalAlpha=1;}
-  }});
+ // foreground framing: the chapter motif itself, cropped large into
+ // the top and bottom corners in deep tint — nearest layer of the
+ // chapter's own composition, identical in both panels and kept to
+ // the corners so no difference centre hides behind it
+ const art=CHAPTER_ART[scene.chapter];
+ drawMotif(art,p.x+2,p.y+p.h-2,p.h*0.46,0.4,scene.chapter*733+scene.variant*17+111);
+ drawMotif(art,p.x+p.w-2,p.y+p.h,p.h*0.4,0.36,scene.chapter*733+scene.variant*17+167);
  // chapter colour grade: each chapter's own light washes the whole
  // picture — warm dawn, violet night, green glasshouse, blue deep —
  // seeded by chapter, identical in both panels
- const cg=ctx.createLinearGradient(p.x,p.y,p.x+p.w,p.y+p.h);
- cg.addColorStop(0,scene.ch.accent);cg.addColorStop(0.55,'rgba(0,0,0,0)');
- cg.addColorStop(1,scene.ch.sky[2]);
- ctx.globalAlpha=0.07;ctx.fillStyle=cg;ctx.fillRect(p.x,p.y,p.w,p.h);ctx.globalAlpha=1;
- // warm light from above + soft vignette + dark foreground corners:
- // depth over the flat fills, kept faint so differences stay readable
- const lg=ctx.createRadialGradient(p.x+p.w*0.72,p.y+30,40,p.x+p.w*0.72,p.y+30,p.w*0.95);
- lg.addColorStop(0,'rgba(255,236,190,0.16)');lg.addColorStop(1,'rgba(255,236,190,0)');
- ctx.fillStyle=lg;ctx.fillRect(p.x,p.y,p.w,p.h);
+ const cg=ctx.createLinearGradient(p.x+p.w*art.light[0],p.y,
+  p.x+p.w*(1-art.light[0]),p.y+p.h);
+ cg.addColorStop(0,art.light[2]);cg.addColorStop(0.55,'rgba(0,0,0,0)');
+ cg.addColorStop(1,art.tint);
+ ctx.globalAlpha=0.09;ctx.fillStyle=cg;ctx.fillRect(p.x,p.y,p.w,p.h);ctx.globalAlpha=1;
+ // the chapter's own light, from its own position and temperature,
+ // plus a soft vignette: depth kept faint so differences stay readable
+ const lg=ctx.createRadialGradient(p.x+p.w*art.light[0],p.y+p.h*art.light[1],40,
+  p.x+p.w*art.light[0],p.y+p.h*art.light[1],p.w*0.95);
+ lg.addColorStop(0,art.light[2]);lg.addColorStop(1,'rgba(255,236,190,0)');
+ ctx.globalAlpha=0.16;
+ ctx.fillStyle=lg;ctx.fillRect(p.x,p.y,p.w,p.h);ctx.globalAlpha=1;
  const vg=ctx.createRadialGradient(p.x+p.w/2,p.y+p.h/2,p.h*0.42,p.x+p.w/2,p.y+p.h/2,p.w*0.72);
  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(4,20,28,0.23)');
  ctx.fillStyle=vg;ctx.fillRect(p.x,p.y,p.w,p.h);

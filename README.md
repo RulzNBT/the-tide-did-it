@@ -4,12 +4,17 @@ Spot-the-difference investigation for make.fun, painted as a raster
 painterly picture: every scene is pre-rendered offscreen from thick
 broken-colour brush dabs, dry-brush pigment edges and impasto relief
 over a canvas-weave grain, identical in both pictures except for the
-changes Madame Brine hid. No two scenes stage alike: eight composition
-archetypes (terraces, arc, diagonal, clusters, shore, ring, avenue,
-scatter) give each chapter its own layout, every prop carries one of
-six silhouette variants and four poses with its own squash, stretch
-and lean, hero props break the rhythm, and each chapter keeps its
-own light, palette wash and foreground material: Madame Brine, the Tide
+changes Madame Brine hid. No two chapters share a composition: each
+of the thirty-two owns a large free motif silhouette painted behind
+the props (a harbour wave, a glasshouse fern, a reef coral fan, a
+clockwork gear, a sunflower…), its own horizon rhythm, ground
+material and route through the picture (pier planks, market cobbles,
+converging rails, salt polygons, honeycomb…), its own light position
+and temperature, and the motif cropped again into the foreground
+corners. Eight staging archetypes (terraces, arc, diagonal, clusters,
+shore, ring, avenue, scatter) place the props, every prop carries one
+of six silhouette variants and four poses with its own squash, stretch
+and lean, and hero props break the rhythm: Madame Brine, the Tide
 Warden, passed through each scene and quietly changed things — and she
 keeps raising the water while you hunt, calling a wave every fifty
 seconds that steals five seconds of tide clock. 1,024 scenes in 32
