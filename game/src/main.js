@@ -179,7 +179,9 @@ function drawBG(x,y,w,h,sc,side){
  // water strip at bottom with wave crests (the tide)
  const wy=y+h*0.93;ctx.fillStyle=ch.water;ctx.globalAlpha=0.9;ctx.fillRect(x,wy,w,h*0.07);ctx.globalAlpha=1;
  ctx.strokeStyle='rgba(255,255,255,0.75)';ctx.lineWidth=2;ctx.beginPath();
- for(let px=0;px<=w;px+=8){const py=wy+3+Math.sin(px/26+side)*2.5;px===0?ctx.moveTo(x+px,py):ctx.lineTo(x+px,py);}ctx.stroke();
+ // identical crest in both panels: a per-side phase was a real visual
+ // difference that no click could ever prove, in every scene
+ for(let px=0;px<=w;px+=8){const py=wy+3+Math.sin(px/26)*2.5;px===0?ctx.moveTo(x+px,py):ctx.lineTo(x+px,py);}ctx.stroke();
  for(let i=0;i<36;i++){const rx=x+r()*w;ctx.fillStyle='rgba(255,240,200,0.35)';
   ctx.fillRect(rx,wy+4+r()*h*0.04,2+r()*3,4+r()*7);}
  // string lights across the top (bubbles in the reef instead)
@@ -412,23 +414,37 @@ function drawPanel(p,side){
  ctx.strokeStyle='#ffd166';ctx.lineWidth=3;ctx.stroke();
  rr(p.x,p.y,p.w,p.h,10);ctx.clip();
  ctx.drawImage(panelImg(p,side),p.x,p.y,p.w,p.h);
+ // the tide itself rises inside both pictures as the clock drains:
+ // time pressure you can feel in the frame, identical in both panels
+ // and translucent, so it never hides or fakes a difference
+ const rise=(1-Math.max(0,timeLeft/sceneTime))*46;
+ if(rise>2){const wg=ctx.createLinearGradient(0,p.y+p.h-rise,0,p.y+p.h);
+  wg.addColorStop(0,'rgba(46,154,184,0.30)');wg.addColorStop(1,'rgba(16,90,120,0.52)');
+  ctx.fillStyle=wg;ctx.beginPath();ctx.moveTo(p.x,p.y+p.h);
+  for(let px=0;px<=p.w;px+=10)ctx.lineTo(p.x+px,p.y+p.h-rise+Math.sin(px/30+performance.now()/700)*2.4);
+  ctx.lineTo(p.x+p.w,p.y+p.h);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(220,248,255,0.8)';ctx.lineWidth=2;ctx.beginPath();
+  for(let px=0;px<=p.w;px+=10){const py=p.y+p.h-rise+Math.sin(px/30+performance.now()/700)*2.4;
+   px===0?ctx.moveTo(p.x+px,py):ctx.lineTo(p.x+px,py);}ctx.stroke();}
  // found markers on BOTH panels
  scene.diffs.forEach((d,i)=>{if(!d.found)return;
   const o=scene.objs[d.oi],dp=diffPos(d,side);
   const mx=clampX(p,dp.x,o),my=p.y+dp.y*p.h;
   // ring fits the prop and badges sit outside it: a fixed 40px ring
   // with badges on the diagonal covered the sign text it was proving
-  const mr=Math.max(27,Math.min(45,50*Math.max(o.s*0.92,o.type==='sign'?0.66:0)));
+  // a fresh find pops: the ring lands oversized and settles in ~0.4s
+  const pop=d.foundAt?1+0.4*Math.exp(-(performance.now()-d.foundAt)/160):1;
+  const mr=Math.max(27,Math.min(45,50*Math.max(o.s*0.92,o.type==='sign'?0.66:0)))*pop;
   ctx.strokeStyle='rgba(255,209,102,0.35)';ctx.lineWidth=10;ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.stroke();
   ctx.strokeStyle='#ffd166';ctx.lineWidth=4.5;ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.stroke();
   const bx2=Math.min(p.x+p.w-13,mx+mr+8),bx1=Math.max(p.x+12,mx-mr-8);
   circ(bx2,my-mr*0.66,11,'#2e9a5b');txt('✓',bx2,my-mr*0.66+1,13,'#fff');
   circ(bx1,my-mr*0.66,10,'#0a2e3a');txt(String(i+1),bx1,my-mr*0.66+1,11,'#ffd166');});
  if(hintMark&&side===1){
-  const mx=Math.max(p.x+60,Math.min(p.x+p.w-60,p.x+hintMark.x*p.w));
-  const my=Math.max(p.y+60,Math.min(p.y+p.h-60,p.y+hintMark.y*p.h));
+  const mx=Math.max(p.x+62,Math.min(p.x+p.w-62,p.x+hintMark.x*p.w));
+  const my=Math.max(p.y+62,Math.min(p.y+p.h-62,p.y+hintMark.y*p.h));
   ctx.strokeStyle='#ff5d5d';ctx.lineWidth=4;ctx.setLineDash([10,8]);
-  ctx.beginPath();ctx.arc(mx,my,58,0,7);ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();ctx.arc(mx,my,50,0,7);ctx.stroke();ctx.setLineDash([]);
   const lx=Math.max(p.x+70,Math.min(p.x+p.w-70,mx));
   const ly=my<p.y+120?my+72:my-88;
   rr(lx-62,ly,124,26,13);ctx.fillStyle='rgba(90,16,16,0.92)';ctx.fill();
@@ -460,7 +476,7 @@ function draw(){
  txt(`🌊 TIDE CLOCK ${fmtTime(timeLeft)} · wrong click −8s · compass hint −10s${wrong?` · ${wrong} wrong so far`:''}`,640,90,16,'#ffffff');
  PANELS.forEach((p,i)=>drawPanel(p,i));
  // splashes
- splashes.forEach(s=>{ctx.strokeStyle=`rgba(160,220,255,${s.a})`;ctx.lineWidth=3;
+ splashes.forEach(s=>{ctx.strokeStyle=`rgba(${s.c||'160,220,255'},${s.a})`;ctx.lineWidth=3;
   ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.stroke();});
  // keyboard aim
  if(!SHOT&&aimVisible){const p=PANELS[aim.panel],ax=p.x+aim.x*p.w,ay=p.y+aim.y*p.h;
@@ -507,7 +523,7 @@ function drawLoupe(){
  const side=aimVisible?aim.panel:(mouse.x<640?0:1),p=PANELS[side];
  const cx=aimVisible?p.x+aim.x*p.w:mouse.x,cy=aimVisible?p.y+aim.y*p.h:mouse.y;
  if(cx<p.x||cx>p.x+p.w||cy<p.y||cy>p.y+p.h)return;
- const R=92,mx=Math.max(R+6,Math.min(W-R-6,cx)),my=Math.max(R+36,Math.min(H-R-6,cy));
+ const R=84,mx=Math.max(R+6,Math.min(W-R-6,cx)),my=Math.max(R+64,Math.min(H-R-6,cy));
  ctx.save();ctx.beginPath();ctx.arc(mx,my,R,0,7);ctx.clip();
  ctx.translate(mx,my);ctx.scale(2.2,2.2);ctx.translate(-cx,-cy);
  drawPanel(p,side);ctx.restore();
@@ -528,7 +544,8 @@ function trySpot(panel,fx,fy,px,py){
  // (or where an extra copy is not) used to score as a find
  const d=scene.diffs.find(d=>{if(d.found)return false;const q=diffPos(d,panel);
   return Math.hypot(q.x-fx,(q.y-fy)*1.3)<0.075;});
- if(d){d.found=true;streak++;const gain=100+25*(streak-1);score+=gain;
+ if(d){d.found=true;d.foundAt=performance.now();streak++;const gain=100+25*(streak-1);score+=gain;
+  splashes.push({x:px,y:py,r:8,a:0.95,c:'255,209,102'});
   const hp=diffPos(d,1);
   if(hintMark&&Math.hypot(hintMark.x-hp.x,hintMark.y-hp.y)<0.2)hintMark=null;
   toast=`✓ ${d.label} +${gain}`;toastT=2.4;sfx.found();
@@ -554,6 +571,7 @@ cv.addEventListener('pointerdown',e=>{const m=toGame(e);mouse=m;aimVisible=false
   if(m.x>=982&&m.x<=1140){useHint();return;}if(m.x>=1148&&m.x<=1254){loupe=!loupe;return;}}
  const hit=panelAt(m.x,m.y);if(hit){aim={x:hit.fx,y:hit.fy,panel:hit.panel};trySpot(hit.panel,hit.fx,hit.fy,m.x,m.y);}});
 function useHint(){if(hints<=0||paused||won||timeLeft<=0){toast='No compass hints left this scene';toastT=2;return;}
+ if(timeLeft<=10){toast='Not enough tide-clock left for a hint (−10s)';toastT=2;return;}
  const left=scene.diffs.filter(d=>!d.found);if(!left.length)return;
  const d=left[Math.floor(Math.random()*left.length)];hints--;timeLeft=Math.max(0,timeLeft-10);
  // circle where the change is in the second picture, not where a
@@ -562,7 +580,7 @@ function useHint(){if(hints<=0||paused||won||timeLeft<=0){toast='No compass hint
  setStatus(`Compass hint used, ${hints} left, ${fmtTime(timeLeft)} on the tide clock.`);}
 addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();
- if(k==='p'){paused=!paused;setStatus(paused?'Paused. Press P to resume.':'Resumed.');return;}
+ if(k==='p'){if(won||timeLeft<=0)return;paused=!paused;setStatus(paused?'Paused. Press P to resume.':'Resumed.');return;}
  if(k==='m'){muted=!muted;localStorage.setItem('tide-muted',muted?'1':'0');
   toast=muted?'Sound off':'Sound on';toastT=1.4;return;}
  if(k==='h'){useHint();return;}if(k==='l'){loupe=!loupe;return;}
@@ -578,7 +596,9 @@ addEventListener('keydown',e=>{
  if(k==='arrowright'||k==='d')aim.x=Math.min(0.98,aim.x+step);
  if(k==='arrowup'||k==='w')aim.y=Math.max(0.03,aim.y-step);
  if(k==='arrowdown'||k==='s')aim.y=Math.min(0.97,aim.y+step);
- if(k>='1'&&k<='6')loadScene((+k-1)*20);
+ if(k>='1'&&k<='6'){const base=(+k-1)*20;
+  const first=Array.from({length:20},(_,v)=>base+v).find(v=>!cleared.has(v));
+  loadScene(first===undefined?base:first);}
 });
 // ---------- screenshot staging (real game states) ----------
 if(SHOT){
@@ -590,11 +610,14 @@ if(SHOT){
  scene.diffs.slice(0,conf[1]).forEach(d=>d.found=true);
  toast=`✓ ${scene.diffs[conf[1]-1].label} +${100+25*(conf[3]-1)}`;toastT=9;
  if(SHOT==='2'){loupe=true;const p=PANELS[1];
-  const d=scene.diffs.slice(conf[1]).find(d=>['sign','colour','resized'].includes(d.kind)&&d.x>0.3&&d.x<0.75&&d.y>0.4&&d.y<0.78)||scene.diffs.slice(conf[1]).find(d=>d.kind!=='missing')||scene.diffs[conf[1]];
+  // centre the loupe on a prop, not a sign board: a magnified board
+  // filled the whole lens and read as an overlay bug, not inspection
+  const d=scene.diffs.slice(conf[1]).find(d=>['colour','resized','flipped','moved','added'].includes(d.kind)&&d.x>0.22&&d.x<0.72&&d.y>0.34&&d.y<0.74)
+   ||scene.diffs.slice(conf[1]).find(d=>d.kind!=='missing'&&d.kind!=='sign')||scene.diffs[conf[1]];
   const dp=diffPos(d,1);mouse={x:p.x+dp.x*p.w,y:p.y+dp.y*p.h};
   toast='🔍 Loupe 2.2× — compare with the left picture';}
  if(SHOT==='3'){hints=2;
-  const left=scene.diffs.filter(d=>!d.found&&['colour','sign','resized','flipped'].includes(d.kind));
+  const left=scene.diffs.filter(d=>!d.found&&['colour','sign','resized','flipped'].includes(d.kind)&&d.x<0.84&&d.y>0.16);
   const d=left.sort((a,b)=>Math.min(...scene.diffs.filter(f=>f.found).map(f=>Math.hypot(f.x-b.x,f.y-b.y)))
    -Math.min(...scene.diffs.filter(f=>f.found).map(f=>Math.hypot(f.x-a.x,f.y-a.y))))[0];
   hintMark=diffPos(d,1);toast='🧭 The compass circles one change (−10s)';}

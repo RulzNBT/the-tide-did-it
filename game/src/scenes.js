@@ -33,7 +33,12 @@ function makeScene(chapter,variant){
  }
  // 10 fair diffs on distinct objects, every kind guaranteed visible
  const idx=[...objs.keys()];for(let i=idx.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}
- const KINDS10=['colour','missing','added','moved','resized','sign','flipped','colour','missing','moved'];
+ // the kind mix varies per scene (seeded): a fixed 2/2/1/2/1/1/1 recipe
+ // every scene taught players exactly what to hunt by scene three
+ const KINDS10=['colour','missing','added','moved','resized','sign','flipped'];
+ const EXTRAS=['colour','missing','moved','added','resized','flipped','colour','moved'];
+ for(let k=0;k<3;k++)KINDS10.push(EXTRAS[Math.floor(r()*EXTRAS.length)]);
+ for(let i=KINDS10.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[KINDS10[i],KINDS10[j]]=[KINDS10[j],KINDS10[i]];}
  const used=new Set();
  const diffs=KINDS10.map((kind0,k)=>{
   let kind=kind0;
@@ -43,7 +48,9 @@ function makeScene(chapter,variant){
     &&(kind!=='colour'||(!['snowman','clock'].includes(objs[i].type)&&PALETTE.some(c=>colourDist(c,objs[i].c)>190))));
   if(oi===undefined){oi=idx.find(i=>!used.has(i));kind='resized';} // never fall back to a possibly low-contrast colour change
   used.add(oi);const o=objs[oi];
-  if(o.type==='sign'&&kind!=='missing'&&kind!=='added')kind='sign';
+  // an extra sign board lands half over the original (96px board, 39px
+  // step) and both texts become illegible: signs change words instead
+  if(o.type==='sign'&&kind!=='missing')kind='sign';
   const d={oi,kind,x:o.x,y:o.y,r:0.055,found:false,label:''};
   if(kind==='colour'){const far=PALETTE.filter(c=>colourDist(c,o.c)>190);
    d.to=pick(r,far.length?far:PALETTE.filter(c=>c!==o.c));d.label=`${cap(o.type)} repainted`;}
@@ -68,6 +75,10 @@ function makeScene(chapter,variant){
    if(si>=0){d=diffs[diffs.length-1];d.oi=si;d.x=objs[si].x;d.y=objs[si].y;delete d.dx;delete d.dy;}}
   if(d){const o=objs[d.oi];d.kind='sign';delete d.dx;delete d.dy;
    d.to=pick(r,ch.signs.filter(x=>x!==o.sign));d.label=`Sign: ${d.to}`;}}
+ // two identical evidence chips ("Bowl washed away" twice) read as a
+ // bug, not as two finds: the second one says so
+ const seenLabels=new Set();
+ diffs.forEach(d=>{if(seenLabels.has(d.label))d.label+=' again';seenLabels.add(d.label);});
  return {chapter,variant,ch,objs,diffs,name:ch.scenes[variant]};
 }
 // Where a difference sits in each picture: the changed spot in the second
