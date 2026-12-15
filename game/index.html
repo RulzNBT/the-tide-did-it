@@ -7,6 +7,7 @@
 body{display:grid;place-items:center}
 /* letterboxed 16:9: stretching to any viewport distorted circles and text */
 #game{width:min(100vw,177.78vh);height:min(100vh,56.25vw);display:block;touch-action:none;outline:none}
+#game:focus-visible{outline:3px solid #ffd166;outline-offset:-3px}
 #status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}</style>
 </head><body>
 <canvas id="game" tabindex="0" aria-label="THE TIDE DID IT: 1024 scenes in 32 chapters, 23552 differences, 16 modes, 24 wager gambits. Spot what Madame Brine the Tide Warden changed between two pictures before the tide clock runs out. Arrow keys aim, Enter marks, Tab switches picture, H hint, L loupe, G mode, B gambits, A atlas, question mark help, P pause, M sound."></canvas>

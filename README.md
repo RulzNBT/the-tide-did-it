@@ -34,20 +34,24 @@ and out), Endless Tide (chain scenes, the clock carries over), Storm
 (finds alternate pictures), Fading (markers whisper away), Veil (both
 pictures sink in turns), Golden (the first find pays five times) and
 Tidefall (every find drains the clock faster). Twenty-four wager
-gambits let you stake tide-clock seconds up front for a score
-multiplier if the condition — flawless, unaided, swift, a long streak,
-a fast opening, a comeback — still holds when the case is proven; fail
-and Madame Brine keeps the stake. A compass hint circles one change, a
+gambits let you stake tide-clock seconds before the first find for a
+score multiplier if the condition — flawless, unaided, swift, a long
+streak, a fast opening, a comeback, perfect, pure — still holds when
+the case is proven; fail and Madame Brine keeps the stake. A compass hint circles one change, a
 2.2x loupe inspects either picture, and the tide atlas maps all 1,024
 scenes with a painted thumbnail of every one of the 32 chapters. Each
 chapter hides more differences on a tighter clock with fewer hints
-(275s/3 hints down to 235s/1); progress and best scores persist, missed changes are
-revealed when Brine wins, and the game resumes where you left off.
+(275s/3 hints down to 235s/1); progress and best scores persist (resettable from the atlas), missed
+changes are revealed when Brine wins, and the game resumes where you
+left off. Every difference is measured visible before it ships: a sign
+word changes in every scene, repaints cover most of a prop, moves land
+clear of their neighbours, and clicking an already-proven change never
+costs you. Keyboard, mouse and touch all play: arrows aim (Shift for
+fine aim), Enter marks, Tab switches picture, and help, pause and
+sound are buttons as well as keys.
 
 Run locally: `node serve.ts`, then open http://localhost:8080
 
 Entry for the make.fun bounty [Make the best spot the difference game](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400).
 
 ![make.fun](https://make.fun/badge/best-spot-the-difference-game-20261215-0400.svg)
-![rank](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/RulzNBT/the-tide-did-it/rank.svg)
-![reward](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/RulzNBT/the-tide-did-it/reward.svg)
