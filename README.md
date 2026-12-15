@@ -1,7 +1,7 @@
 # THE TIDE DID IT — One Wave Later
 
 Spot-the-difference investigation for make.fun: the tide passed through
-each scene and quietly changed ten things. 24 scenes, 6 chapters, 240 fair
+each scene and quietly changed ten things. 48 scenes, 6 chapters, 480 fair
 differences. Wrong clicks raise the water and cost 8 seconds; a compass
 hint circles one change, a 2.2x loupe inspects either picture, and every
 proven change is named in the evidence log.

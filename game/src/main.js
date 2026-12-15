@@ -1,6 +1,6 @@
 // THE TIDE DID IT — One Wave Later. A spot-the-difference investigation:
 // the tide passed through each scene and quietly changed ten things.
-// 6 chapters x 4 scenes = 24 scenes, 10 fair differences each = 240.
+// 6 chapters x 8 scenes = 48 scenes, 10 fair differences each = 480.
 // Click either picture. Wrong clicks raise the water and cost 8 seconds.
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');
 const W=1280,H=720;let DPR=1;
@@ -11,48 +11,73 @@ const SHOT=qs.get('shot');
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const pick=(r,arr)=>arr[Math.floor(r()*arr.length)];
 const CHAPTERS=[
- {name:'Harbor Dawn',scene:'The Fish Market Pier',sky:['#f7c873','#f2a65a','#7fb5b5'],far:'#5b7f8c',ground:'#8a5a3b',water:'#2e7f86',accent:'#ffd166',props:['boat','lantern','crate','barrel','flag','gull','sign','cat','bucket','rope','fish','lamp'],signs:['FRESH FISH','PIER 9','OPEN','CRABS','TEA']},
- {name:'Night Market',scene:'Lantern Row After Rain',sky:['#2b2a5e','#4a3a78','#8a4a6b'],far:'#241f45',ground:'#4a3350',water:'#3a5a7c',accent:'#ffb703',props:['lantern','stall','sign','cat','plant','flag','crate','lamp','umbrella','bowl','bird','barrel'],signs:['NOODLES','LANTERNS','OPEN','SWEETS','TEA HOUSE']},
- {name:'Conservatory',scene:'The Glasshouse at Noon',sky:['#bfe8c9','#7fc98f','#3f7d5a'],far:'#2f5d46',ground:'#5d7a45',water:'#4a9a8c',accent:'#ffe08a',props:['plant','bird','pot','sign','lamp','butterfly','crate','cat','flower','bench','flag','bucket'],signs:['ORCHIDS','FERNS','OPEN','SEEDS','MIST']},
- {name:'Night Train',scene:'Platform Nine, Last Train',sky:['#1d2a4a','#31456e','#6b7fa3'],far:'#16203a',ground:'#3d3a4a',water:'#2a4a6b',accent:'#ffd166',props:['lamp','sign','crate','cat','clock','bench','flag','suitcase','plant','bird','lantern','barrel'],signs:['PLATFORM 9','TICKETS','DEPARTS','CAFE','LUGGAGE']},
- {name:'Coral Reef',scene:'The Sunken Shell Market',sky:['#7fd4e8','#3a9ac4','#1668a0'],far:'#0f4a78',ground:'#e8d8a8',water:'#1a7fae',accent:'#ffb703',props:['fish','shell','coral','star','turtle','chest','plant','jelly','crab','sign','anchor','pearl'],signs:['SHELLS','PEARLS','OPEN','CORAL','TIDE']},
- {name:'Snow Village',scene:'First Snow on Baker Street',sky:['#cfe4f5','#9fc2e0','#6b93b8'],far:'#5a7a9c',ground:'#eef4fa',water:'#7fb0cc',accent:'#e4572e',props:['tree','lamp','sign','cat','sled','crate','snowman','flag','plant','bird','barrel','lantern'],signs:['BAKERY','OPEN','COCOA','BOOKS','INN']},
+ {name:'Harbor Dawn',scenes:['The Fish Market Pier','Gull Rock Landing','The Net-Menders Yard','Lantern Quay at Dawn','The Crab Pots','Sail Loft Row','The Tide Bell Steps','Herring Smoke Alley'],sky:['#f7c873','#f2a65a','#7fb5b5'],far:'#5b7f8c',ground:'#8a5a3b',water:'#2e7f86',accent:'#ffd166',props:['boat','lantern','crate','barrel','flag','gull','sign','cat','bucket','rope','fish','lamp'],signs:['FRESH FISH','PIER 9','OPEN','CRABS','TEA']},
+ {name:'Night Market',scenes:['Lantern Row After Rain','The Noodle Stalls','Paper Umbrella Lane','The Sweet Sellers','Rain Barrel Corner','The Tea House Steps','Festival String Court','The Night Bazaar Gate'],sky:['#2b2a5e','#4a3a78','#8a4a6b'],far:'#241f45',ground:'#4a3350',water:'#3a5a7c',accent:'#ffb703',props:['lantern','stall','sign','cat','plant','flag','crate','lamp','umbrella','bowl','bird','barrel'],signs:['NOODLES','LANTERNS','OPEN','SWEETS','TEA HOUSE']},
+ {name:'Conservatory',scenes:['The Glasshouse at Noon','The Orchid Gallery','Fern Grotto','The Seed Library','Mist House Corner','The Butterfly Dome','Potting Bench Row','The Old Orangery'],sky:['#bfe8c9','#7fc98f','#3f7d5a'],far:'#2f5d46',ground:'#5d7a45',water:'#4a9a8c',accent:'#ffe08a',props:['plant','bird','pot','sign','lamp','butterfly','crate','cat','flower','bench','flag','bucket'],signs:['ORCHIDS','FERNS','OPEN','SEEDS','MIST']},
+ {name:'Night Train',scenes:['Platform Nine, Last Train','The Ticket Hall','Luggage Trolley Bay','The Station Cafe','Signal Box Steps','The Night Mail Van','Bench Row, Track Two','The Departures Board'],sky:['#1d2a4a','#31456e','#6b7fa3'],far:'#16203a',ground:'#3d3a4a',water:'#2a4a6b',accent:'#ffd166',props:['lamp','sign','crate','cat','clock','bench','flag','suitcase','plant','bird','lantern','barrel'],signs:['PLATFORM 9','TICKETS','DEPARTS','CAFE','LUGGAGE']},
+ {name:'Coral Reef',scenes:['The Sunken Shell Market','Pearl Divers Reef','The Turtle Garden','Anchor Graveyard','Coral Arch Market','The Jellyfish Drift','Shell Collector Cove','The Sunken Chest'],sky:['#7fd4e8','#3a9ac4','#1668a0'],far:'#0f4a78',ground:'#e8d8a8',water:'#1a7fae',accent:'#ffb703',props:['fish','shell','coral','star','turtle','chest','plant','jelly','crab','sign','anchor','pearl'],signs:['SHELLS','PEARLS','OPEN','CORAL','TIDE']},
+ {name:'Snow Village',scenes:['First Snow on Baker Street','The Cocoa Stall','Bookshop Corner','Sled Hill Steps','The Village Inn Yard','Pine Lantern Lane','The Frozen Fountain','Market Square in Snow'],sky:['#cfe4f5','#9fc2e0','#6b93b8'],far:'#5a7a9c',ground:'#eef4fa',water:'#7fb0cc',accent:'#e4572e',props:['tree','lamp','sign','cat','sled','crate','snowman','flag','plant','bird','barrel','lantern'],signs:['BAKERY','OPEN','COCOA','BOOKS','INN']},
 ];
 const PALETTE=['#e4572e','#f2a65a','#ffd166','#7fc98f','#2e9a8c','#3a7bd5','#7b5ea7','#e86a92','#f4f1de','#8a5a3b'];
 const DIFF_KINDS=['colour','missing','added','moved','resized','sign','flipped'];
+// A flip is only fair on a prop whose silhouette visibly turns; a repaint
+// only counts where the main colour covers a large part of the prop.
+const FLIPPABLE=new Set(['boat','flag','gull','bird','cat','fish','stall','butterfly','sled','sign']);
+function colourDist(a,b){const x=parseInt(a.slice(1),16),y=parseInt(b.slice(1),16);
+ return Math.hypot((x>>16)-(y>>16),((x>>8)&255)-((y>>8)&255),(x&255)-(y&255));}
 function makeScene(chapter,variant){
  const ch=CHAPTERS[chapter],r=rng(1000+chapter*97+variant*131);
- const objs=[];const cols=6,rows=4;
+ const objs=[];const cols=6,rows=4,rowScale=[0.66,0.8,0.94,1.08];
  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
-  const x=0.09+col*0.165+(r()-0.5)*0.055,y=0.24+row*0.19+(r()-0.5)*0.04;
-  objs.push({type:pick(r,ch.props),x,y,s:0.68+r()*0.62,c:pick(r,PALETTE),c2:pick(r,PALETTE),flip:r()<0.5,sign:pick(r,ch.signs),seed:Math.floor(r()*1e6)});
+  const x=0.09+col*0.165+(r()-0.5)*0.05,y=0.235+row*0.19+(r()-0.5)*0.022;
+  objs.push({type:pick(r,ch.props),x,y,row,s:rowScale[row]*(0.92+r()*0.2),c:pick(r,PALETTE),c2:pick(r,PALETTE),flip:r()<0.5,sign:pick(r,ch.signs),seed:Math.floor(r()*1e6)});
  }
- // 10 fair diffs on distinct objects
+ // 10 fair diffs on distinct objects, every kind guaranteed visible
  const idx=[...objs.keys()];for(let i=idx.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}
- const diffs=idx.slice(0,10).map((oi,k)=>{
-  const o=objs[oi];let kind=DIFF_KINDS[k%DIFF_KINDS.length];
-  if(o.type==='sign')kind='sign';else if(kind==='sign')kind='colour';
+ const KINDS10=['colour','missing','added','moved','resized','sign','flipped','colour','missing','moved'];
+ const used=new Set();
+ const diffs=KINDS10.map((kind0,k)=>{
+  let kind=kind0;
+  // pick an object that can actually show this kind of change
+  let oi=idx.find(i=>!used.has(i)&&(kind!=='sign'||objs[i].type==='sign')
+    &&(kind!=='flipped'||FLIPPABLE.has(objs[i].type)));
+  if(oi===undefined){oi=idx.find(i=>!used.has(i));kind=kind==='sign'?'colour':'resized';}
+  used.add(oi);const o=objs[oi];
+  if(o.type==='sign'&&kind!=='missing'&&kind!=='added')kind='sign';
   const d={oi,kind,x:o.x,y:o.y,r:0.055,found:false,label:''};
-  if(kind==='colour'){d.to=pick(r,PALETTE.filter(c=>c!==o.c));d.label=`${cap(o.type)} repainted`;}
+  if(kind==='colour'){const far=PALETTE.filter(c=>colourDist(c,o.c)>190);
+   d.to=pick(r,far.length?far:PALETTE.filter(c=>c!==o.c));d.label=`${cap(o.type)} repainted`;}
   if(kind==='missing')d.label=`${cap(o.type)} washed away`;
-  if(kind==='added')d.label=`Extra ${o.type} left by the tide`;
-  if(kind==='moved'){d.dx=(r()<0.5?-1:1)*0.045;d.dy=-0.03;d.label=`${cap(o.type)} shifted`;}
+  if(kind==='added'){d.dx=o.x>0.82?-0.06:0.06;d.dy=0.035;d.label=`Extra ${o.type} left by the tide`;}
+  if(kind==='moved'){d.dx=(o.x>0.82?-1:o.x<0.18?1:(r()<0.5?-1:1))*0.055;d.dy=-0.035;d.label=`${cap(o.type)} shifted`;}
   if(kind==='resized')d.label=`${cap(o.type)} swelled with seawater`;
   if(kind==='sign'){d.to=pick(r,ch.signs.filter(s=>s!==o.sign));d.label=`Sign now reads ${d.to}`;}
   if(kind==='flipped')d.label=`${cap(o.type)} turned around`;
   return d;
  });
- return {chapter,variant,ch,objs,diffs,name:ch.scene+(variant?` · Tide ${variant+1}`:'')};
+ // guarantee one readable sign-text change per scene
+ if(!diffs.some(d=>d.kind==='sign')){
+  let d=diffs.find(d=>objs[d.oi].type==='sign');
+  if(!d){const si=objs.findIndex(o=>o.type==='sign'&&!diffs.some(x=>x.oi===objs.indexOf(o)));
+   if(si>=0){d=diffs[diffs.length-1];d.oi=si;d.x=objs[si].x;d.y=objs[si].y;delete d.dx;delete d.dy;}}
+  if(d){const o=objs[d.oi];d.kind='sign';delete d.dx;delete d.dy;
+   d.to=pick(r,ch.signs.filter(x=>x!==o.sign));d.label=`Sign now reads ${d.to}`;}}
+ return {chapter,variant,ch,objs,diffs,name:ch.scenes[variant]};
 }
+// Where a difference sits in each picture: the changed spot in the second
+// picture (moved/extra copy), the same spot in the first.
+function diffPos(d,side){return side===1&&(d.kind==='moved'||d.kind==='added')
+ ?{x:d.x+d.dx,y:d.y+d.dy}:{x:d.x,y:d.y};}
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 // ---------- state ----------
 let sceneIdx=0,scene=makeScene(0,0),score=0,streak=0,wrong=0,timeLeft=150,playing=true,paused=false,muted=false;
 let hints=3,loupe=false,mouse={x:640,y:360},aim={x:0.3,y:0.45,panel:0},hintMark=null,toast='',toastT=0,shake=0,splashes=[],won=false;
 let cleared=new Set(JSON.parse(localStorage.getItem('tide-cleared')||'[]'));
 const foundCount=()=>scene.diffs.filter(d=>d.found).length;
-function loadScene(i){sceneIdx=((i%24)+24)%24;scene=makeScene(Math.floor(sceneIdx/4),sceneIdx%4);
- timeLeft=150;wrong=0;streak=0;hints=3;hintMark=null;won=false;playing=true;paused=false;
- toast=`Scene ${sceneIdx+1} of 24 — ten changes hide here`;toastT=3;}
+const TOTAL_SCENES=48;
+function loadScene(i){sceneIdx=((i%TOTAL_SCENES)+TOTAL_SCENES)%TOTAL_SCENES;scene=makeScene(Math.floor(sceneIdx/8),sceneIdx%8);
+ timeLeft=150;wrong=0;streak=0;score=0;hints=3;hintMark=null;won=false;playing=true;paused=false;
+ toast=`Scene ${sceneIdx+1} of 48 — ten changes hide here`;toastT=3;}
 // ---------- audio ----------
 let AC=null;function beep(f,d=0.12,type='sine',g=0.05){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
  const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;
@@ -77,7 +102,7 @@ function drawBG(x,y,w,h,sc,side){
  ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
  const r=rng(sc.chapter*31+sc.variant*7+5);
  // sun / moon with halo
- const sx=x+w*0.82,sy=y+h*0.16;
+ const sx=x+w*(0.7+(sc.variant%4)*0.08),sy=y+h*(0.13+(sc.variant%3)*0.035);
  const halo=ctx.createRadialGradient(sx,sy,4,sx,sy,90);halo.addColorStop(0,'rgba(255,240,200,0.85)');halo.addColorStop(1,'rgba(255,240,200,0)');
  ctx.fillStyle=halo;ctx.fillRect(sx-90,sy-90,180,180);circ(sx,sy,24,'#fff3d6');circ(sx-8,sy-5,4,'rgba(220,190,150,.6)');circ(sx+9,sy+8,3,'rgba(220,190,150,.5)');
  // clouds / bubbles / snow
@@ -87,19 +112,53 @@ function drawBG(x,y,w,h,sc,side){
  ctx.fillStyle=ch.far;ctx.beginPath();ctx.moveTo(x,y+h*0.62);
  for(let i=0;i<=8;i++){const px=x+w*i/8;ctx.lineTo(px,y+h*(0.4+((i*37+sc.chapter*13)%10)/38));ctx.lineTo(px+w/16,y+h*0.62);}
  ctx.lineTo(x+w,y+h*0.62);ctx.closePath();ctx.globalAlpha=0.75;ctx.fill();ctx.globalAlpha=1;
- // lit windows in silhouette
- for(let i=0;i<26;i++){ctx.fillStyle=r()<0.7?'rgba(255,209,102,0.9)':'rgba(255,255,255,0.35)';
-  ctx.fillRect(x+r()*w,y+h*(0.44+r()*0.15),5,7);}
- // landmark row: houses / stalls / glasshouse arches with awnings
- for(let i=0;i<5;i++){const bx=x+w*(0.04+i*0.2),bw=w*0.16,bh=h*(0.2+((i*29+sc.chapter*7)%5)*0.022),by=y+h*0.62-bh;
-  ctx.fillStyle=shade(ch.far,1.25+((i%3)*0.12));ctx.fillRect(bx,by,bw,bh);
-  tri(bx+bw/2,by+4,bw*1.14,bh*0.34,shade(ch.accent.startsWith('#')?ch.accent:'#ffd166',0.72));
-  ctx.fillStyle='rgba(255,233,168,0.92)';
-  for(let wy=0;wy<2;wy++)for(let wx=0;wx<2;wx++)ctx.fillRect(bx+bw*(0.16+wx*0.44),by+bh*(0.3+wy*0.34),bw*0.24,bh*0.2);
-  // striped awning
-  for(let sIdx=0;sIdx<5;sIdx++){ctx.fillStyle=sIdx%2?'#f4f1de':ch.accent;
-   ctx.beginPath();ctx.moveTo(bx+sIdx*bw/5,by+bh*0.82);ctx.lineTo(bx+(sIdx+1)*bw/5,by+bh*0.82);
-   ctx.lineTo(bx+(sIdx+0.8)*bw/5,by+bh*0.95);ctx.lineTo(bx+(sIdx+0.2)*bw/5,by+bh*0.95);ctx.closePath();ctx.fill();}}
+ // chapter landmark layer: each chapter its own place, not one backdrop
+ if(sc.chapter===4){ // reef: rock arches, coral, bubbles, light rays — no houses
+  ctx.fillStyle='rgba(255,255,255,0.10)';
+  for(let k=0;k<4;k++){ctx.beginPath();const rx=x+w*(0.12+k*0.24);
+   ctx.moveTo(rx,y);ctx.lineTo(rx+46,y);ctx.lineTo(rx+120,y+h*0.62);ctx.lineTo(rx+40,y+h*0.62);ctx.closePath();ctx.fill();}
+  ctx.fillStyle=shade(ch.far,1.3);
+  for(let k=0;k<5;k++){const bx=x+w*(0.02+k*0.21),bh=h*(0.16+((k*29)%4)*0.03);
+   ctx.beginPath();ctx.ellipse(bx+w*0.08,y+h*0.62,w*0.1,bh,0,Math.PI,0);ctx.fill();}
+ } else if(sc.chapter===2){ // conservatory: glass arches
+  ctx.strokeStyle='rgba(255,255,255,0.55)';ctx.lineWidth=5;
+  for(let k=0;k<4;k++){const ax=x+w*(0.14+k*0.24);
+   ctx.beginPath();ctx.arc(ax,y+h*0.62,w*0.115,Math.PI,0);ctx.stroke();
+   ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(ax,y+h*0.62,w*0.085,Math.PI,0);ctx.stroke();ctx.lineWidth=5;
+   line(ax-w*0.115,y+h*0.62,ax-w*0.115,y+h*0.34,'rgba(255,255,255,0.4)',3);
+   line(ax+w*0.115,y+h*0.62,ax+w*0.115,y+h*0.34,'rgba(255,255,255,0.4)',3);}
+  for(let k=0;k<26;k++){ctx.fillStyle=r()<0.7?'rgba(255,233,168,0.85)':'rgba(255,255,255,0.4)';
+   ctx.fillRect(x+r()*w,y+h*(0.4+r()*0.18),5,7);}
+ } else if(sc.chapter===3){ // night train: long train with lit windows + canopy
+  const ty=y+h*0.34;ctx.fillStyle=shade(ch.far,1.5);ctx.fillRect(x+6,ty,w-12,h*0.24);
+  ctx.fillStyle=ch.accent;ctx.fillRect(x+6,ty+h*0.17,w-12,5);
+  for(let k=0;k<9;k++){ctx.fillStyle=k%3?'rgba(255,233,168,0.95)':'rgba(180,210,240,0.8)';
+   ctx.fillRect(x+w*(0.05+k*0.105),ty+h*0.045,w*0.07,h*0.09);}
+  for(let k=0;k<6;k++)circ(x+w*(0.1+k*0.16),ty+h*0.26,11,'rgba(10,16,30,0.9)');
+  ctx.strokeStyle='rgba(255,209,102,0.8)';ctx.lineWidth=4;ctx.beginPath();
+  ctx.moveTo(x+4,y+h*0.3);ctx.quadraticCurveTo(x+w/2,y+h*0.22,x+w-4,y+h*0.3);ctx.stroke();
+ } else { // harbor / market / snow: houses with lit windows and awnings
+  for(let k=0;k<26;k++){ctx.fillStyle=r()<0.7?'rgba(255,209,102,0.9)':'rgba(255,255,255,0.35)';
+   ctx.fillRect(x+r()*w,y+h*(0.44+r()*0.15),5,7);}
+  for(let i2=0;i2<5;i2++){const bx=x+w*(0.04+i2*0.2),bw=w*0.16,bh=h*(0.2+((i2*29+sc.chapter*7)%5)*0.022),by=y+h*0.62-bh;
+   ctx.fillStyle=shade(ch.far,1.25+((i2%3)*0.12));ctx.fillRect(bx,by,bw,bh);
+   tri(bx+bw/2,by+4,bw*1.14,bh*0.34,sc.chapter===5?'#fdfdff':shade(ch.accent,0.72));
+   ctx.fillStyle='rgba(255,233,168,0.92)';
+   for(let wy=0;wy<2;wy++)for(let wx=0;wx<2;wx++)ctx.fillRect(bx+bw*(0.16+wx*0.44),by+bh*(0.3+wy*0.34),bw*0.24,bh*0.2);
+   for(let sIdx=0;sIdx<5;sIdx++){ctx.fillStyle=sIdx%2?'#f4f1de':ch.accent;
+    ctx.beginPath();ctx.moveTo(bx+sIdx*bw/5,by+bh*0.82);ctx.lineTo(bx+(sIdx+1)*bw/5,by+bh*0.82);
+    ctx.lineTo(bx+(sIdx+0.8)*bw/5,by+bh*0.95);ctx.lineTo(bx+(sIdx+0.2)*bw/5,by+bh*0.95);ctx.closePath();ctx.fill();}}
+  if(sc.chapter===0){ // harbor lighthouse + masts
+   const lx=x+w*0.93;ctx.fillStyle='#f4f1de';ctx.fillRect(lx-9,y+h*0.3,18,h*0.32);
+   ctx.fillStyle='#e4572e';ctx.fillRect(lx-9,y+h*0.38,18,h*0.07);ctx.fillRect(lx-9,y+h*0.52,18,h*0.07);
+   circ(lx,y+h*0.27,9,'#ffe9a8');tri(lx,y+h*0.22,30,16,'#0a3542');
+   [0.18,0.42,0.66].forEach(f=>{line(x+w*f,y+h*0.62,x+w*f,y+h*0.3,'rgba(40,30,20,0.6)',3);
+    line(x+w*f,y+h*0.32,x+w*f+34,y+h*0.58,'rgba(40,30,20,0.4)',2);});}
+  if(sc.chapter===5){ // snow pines between houses
+   [0.02,0.22,0.42,0.62,0.82].forEach(f=>{const px=x+w*f;
+    tri(px,y+h*0.62,44,h*0.3,'#2f6d4f');tri(px,y+h*0.5,34,h*0.24,'#3a8560');
+    tri(px,y+h*0.4,22,h*0.16,'#fdfdff');});}
+ }
  // ground / water bands
  const gy=y+h*0.62;ctx.fillStyle=ch.ground;ctx.fillRect(x,gy,w,h*0.38);
  ctx.fillStyle=shade(ch.ground.startsWith('#')?ch.ground:'#8a5a3b',0.82);
@@ -111,11 +170,14 @@ function drawBG(x,y,w,h,sc,side){
  const wy=y+h*0.93;ctx.fillStyle=ch.water;ctx.globalAlpha=0.9;ctx.fillRect(x,wy,w,h*0.07);ctx.globalAlpha=1;
  ctx.strokeStyle='rgba(255,255,255,0.75)';ctx.lineWidth=2;ctx.beginPath();
  for(let px=0;px<=w;px+=8){const py=wy+3+Math.sin(px/26+side)*2.5;px===0?ctx.moveTo(x+px,py):ctx.lineTo(x+px,py);}ctx.stroke();
- // string lights across the top
- ctx.strokeStyle='rgba(40,30,20,0.55)';ctx.lineWidth=2;ctx.beginPath();
+ // string lights across the top (bubbles in the reef instead)
+ if(sc.chapter===4){for(let i=0;i<30;i++){const bx=x+r()*w,by=y+r()*h*0.8;
+   ctx.strokeStyle='rgba(255,255,255,0.65)';ctx.lineWidth=1.6;
+   ctx.beginPath();ctx.arc(bx,by,2.5+r()*5,0,7);ctx.stroke();}}
+ else{ctx.strokeStyle='rgba(40,30,20,0.55)';ctx.lineWidth=2;ctx.beginPath();
  ctx.moveTo(x+8,y+14);ctx.quadraticCurveTo(x+w/2,y+52,x+w-8,y+14);ctx.stroke();
  for(let i=1;i<12;i++){const t=i/12,bx=x+8+(w-16)*t,by=y+14+38*2*t*(1-t);
-  circ(bx,by+7,5,i%3?'#ffd166':'#ff9e6b');circ(bx,by+7,10,'rgba(255,209,102,0.18)');}
+  circ(bx,by+7,5,i%3?'#ffd166':'#ff9e6b');circ(bx,by+7,10,'rgba(255,209,102,0.18)');}}
 }
 // ---------- props (each drawn with shading + outline + shadow) ----------
 function drawProp(o,x,y,s){
@@ -133,15 +195,15 @@ function drawProp(o,x,y,s){
  case 'barrel':ctx.beginPath();ctx.ellipse(0,2,20,26,0,0,7);F(c);ell(0,-24,17,6,shade(c.startsWith('#')?c:'#8a5a3b',1.15));
   ctx.strokeStyle=dark;[-12,4,18].forEach(yy=>{ctx.beginPath();ctx.ellipse(0,yy,20.5,7,0,0.15,Math.PI-0.15);ctx.stroke();});break;
  case 'flag':line(-4,28,-4,-36,dark,3.4);ctx.beginPath();ctx.moveTo(-4,-36);ctx.quadraticCurveTo(18,-32,30,-24);ctx.quadraticCurveTo(16,-18,-4,-14);ctx.closePath();F(c);circ(-4,-40,4,c2);break;
- case 'gull':case 'bird':ell(0,2,24,15,'#f7f5ee');circ(18,-10,10,'#f7f5ee');tri(32,-9,14,7,'#f2a65a');
-  ctx.beginPath();ctx.ellipse(-4,0,15,8,-0.5,0,7);F(c);circ(20,-12,2.4,dark);line(-4,16,-4,26,dark,2);line(6,16,6,26,dark,2);break;
+ case 'gull':case 'bird':tri(-30,6,22,16,c);ell(0,2,24,15,'#f7f5ee');circ(18,-10,10,'#f7f5ee');tri(32,-9,14,7,'#f2a65a');
+  ctx.beginPath();ctx.ellipse(-3,1,17,10,-0.45,0,7);F(c);circ(20,-12,2.4,dark);line(-4,16,-4,26,dark,2);line(6,16,6,26,dark,2);break;
  case 'cat':ell(0,10,22,14,c);circ(16,-6,12,c);tri(9,-20,10,12,c);tri(23,-20,10,12,c);
   circ(13,-8,2.2,dark);circ(21,-8,2.2,dark);ctx.strokeStyle=c;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-20,12);ctx.quadraticCurveTo(-36,2,-32,-18);ctx.stroke();
   ctx.strokeStyle=dark;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(-32,-18);ctx.lineTo(-28,-24);ctx.stroke();break;
  case 'sign':line(0,28,0,-6,dark,4);rr(-34,-34,68,30,4);F(c);rr(-34,-34,68,30,4);ctx.stroke();
-  ctx.save();if(o.flip)ctx.scale(-1,1);txt(o.sign,0,-19,11,'#fff8e7','center',800,'Georgia,serif');ctx.restore();break;
- case 'lamp':line(0,28,0,-26,dark,4);ctx.beginPath();ctx.moveTo(-13,-26);ctx.lineTo(13,-26);ctx.lineTo(8,-40);ctx.lineTo(-8,-40);ctx.closePath();F(dark);
-  circ(0,-18,11,'#ffe9a8');circ(0,-18,20,'rgba(255,233,168,0.25)');rr(-10,26,20,5,2);F(dark);break;
+  ctx.save();if(o.flip)ctx.scale(-1,1);txt(o.sign,0,-19,o.sign.length>7?10:12.5,'#fff8e7','center',800,'Georgia,serif');ctx.restore();break;
+ case 'lamp':line(0,28,0,-26,c,5);ctx.beginPath();ctx.moveTo(-15,-24);ctx.lineTo(15,-24);ctx.lineTo(9,-42);ctx.lineTo(-9,-42);ctx.closePath();F(c);
+  circ(0,-15,11,'#ffe9a8');circ(0,-15,21,'rgba(255,233,168,0.25)');rr(-11,26,22,6,2);F(c);break;
  case 'bucket':ctx.beginPath();ctx.moveTo(-18,-14);ctx.lineTo(18,-14);ctx.lineTo(13,24);ctx.lineTo(-13,24);ctx.closePath();F(c);
   ell(0,-14,18,5,shade(c.startsWith('#')?c:'#3a7bd5',1.2));ctx.beginPath();ctx.arc(0,-14,17,Math.PI,0);ctx.stroke();break;
  case 'rope':[20,14,8].forEach((r,i)=>{ctx.strokeStyle=i%2?c2:c;ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,8,r,0,7);ctx.stroke();});break;
@@ -150,8 +212,8 @@ function drawProp(o,x,y,s){
   [-6,4].forEach(xx=>{ctx.beginPath();ctx.arc(xx,0,11,-1.1,1.1);ctx.stroke();});break;
  case 'stall':rr(-32,-2,64,30,3);F(c2);[-32,-11,11].forEach(xx=>{ctx.beginPath();ctx.moveTo(xx,-2);ctx.lineTo(xx+21,-2);ctx.lineTo(xx+10,-30);ctx.closePath();F(xx===-11?'#f4f1de':c);});
   circ(-16,12,7,c);circ(0,10,7,'#ffd166');circ(16,12,7,c2);break;
- case 'plant':case 'flower':case 'coral':ctx.beginPath();ctx.moveTo(-14,10);ctx.lineTo(14,10);ctx.lineTo(10,28);ctx.lineTo(-10,28);ctx.closePath();F('#b5651d');
-  ctx.strokeStyle='#2f7d4f';ctx.lineWidth=4;[-16,-6,4,14].forEach((dx,i)=>{ctx.beginPath();ctx.moveTo(0,10);ctx.quadraticCurveTo(dx,-8,dx*1.4,-24-(i%2)*8);ctx.stroke();
+ case 'plant':case 'flower':case 'coral':ctx.beginPath();ctx.moveTo(-15,10);ctx.lineTo(15,10);ctx.lineTo(11,28);ctx.lineTo(-11,28);ctx.closePath();F(c);
+  ctx.strokeStyle=o.type==='coral'?c:'#2f7d4f';ctx.lineWidth=4;[-16,-6,4,14].forEach((dx,i)=>{ctx.beginPath();ctx.moveTo(0,10);ctx.quadraticCurveTo(dx,-8,dx*1.4,-24-(i%2)*8);ctx.stroke();
    ell(dx*1.4,-26-(i%2)*8,8,5,i%2?c:'#3f9d63');});if(o.type==='flower'){circ(-14,-30,7,c);circ(12,-34,7,c2);circ(0,-40,7,'#ffd166');}break;
  case 'pot':ctx.beginPath();ctx.moveTo(-18,-16);ctx.lineTo(18,-16);ctx.lineTo(12,26);ctx.lineTo(-12,26);ctx.closePath();F(c);
   ell(0,-16,18,6,shade(c.startsWith('#')?c:'#e4572e',1.2));circ(0,4,7,c2);break;
@@ -164,7 +226,7 @@ function drawProp(o,x,y,s){
   ell(0,0,4,16,dark);line(0,-14,-10,-26,dark,2);line(0,-14,10,-26,dark,2);break;
  case 'bench':rr(-34,-8,68,9,3);F(c);rr(-34,6,68,8,3);F(shade(c.startsWith('#')?c:'#8a5a3b',0.85));
   line(-26,14,-26,28,dark,4);line(26,14,26,28,dark,4);line(-26,-8,-26,-24,dark,3);line(26,-8,26,-24,dark,3);rr(-34,-28,68,7,3);F(c);break;
- case 'clock':circ(0,-6,24,'#f7f5ee');ctx.strokeStyle=dark;ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,-6,24,0,7);ctx.stroke();
+ case 'clock':circ(0,-6,25,c);circ(0,-6,19,'#f7f5ee');ctx.strokeStyle=dark;ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-6,25,0,7);ctx.stroke();
   line(0,-6,0,-22,dark,3.4);line(0,-6,13,0,dark,3.4);circ(0,-6,3,c);line(-12,16,-12,28,dark,4);line(12,16,12,28,dark,4);break;
  case 'suitcase':rr(-28,-16,56,42,6);F(c);line(-28,-2,28,-2,dark,2.4);rr(-10,-26,20,11,5);ctx.stroke();
   rr(-28,-16,12,42,4);F(c2);rr(16,-16,12,42,4);F(c2);break;
@@ -192,7 +254,7 @@ function drawProp(o,x,y,s){
   rr(-18,-8,36,20,4);F(c2);break;
  case 'snowman':circ(0,14,20,'#fdfdff');circ(0,-14,14,'#fdfdff');tri(14,-14,16,6,'#f2762e');
   circ(-5,-18,2.2,dark);circ(5,-18,2.2,dark);rr(-13,-32,26,6,3);F(c);rr(-9,-46,18,15,3);F(c);
-  line(-18,6,-34,-8,'#8a5a3b',3.4);line(18,6,34,-10,'#8a5a3b',3.4);circ(0,8,3,dark);circ(0,18,3,dark);break;
+  rr(-13,-4,26,9,4);F(c);rr(4,4,9,18,4);F(c);line(-18,6,-34,-8,'#8a5a3b',3.4);line(18,6,34,-10,'#8a5a3b',3.4);circ(0,8,3,dark);circ(0,18,3,dark);break;
  default:circ(0,0,22,c);circ(-7,-7,7,c2);
  }
  ctx.restore();
@@ -204,9 +266,16 @@ function drawPanel(p,side){
  ctx.strokeStyle='#ffd166';ctx.lineWidth=3;ctx.stroke();
  rr(p.x,p.y,p.w,p.h,10);ctx.clip();
  drawBG(p.x,p.y,p.w,p.h,scene,side);
- // shelf / street lines for structure
- ctx.fillStyle='rgba(0,0,0,0.14)';
- [0.36,0.55,0.74].forEach(f=>ctx.fillRect(p.x,p.y+p.h*f,p.w,4));
+ // tiered decks: every row of props stands on a plank shelf, back rows
+ // smaller — a staged diorama instead of icons floating in a grid
+ for(let row=0;row<4;row++){const sy=p.y+(0.235+row*0.19+0.062)*p.h;
+  ctx.fillStyle='rgba(0,0,0,0.20)';ctx.fillRect(p.x+10,sy+7,p.w-20,6);
+  const pg=ctx.createLinearGradient(0,sy,0,sy+9);
+  pg.addColorStop(0,shade(scene.ch.ground,1.18));pg.addColorStop(1,shade(scene.ch.ground,0.72));
+  ctx.fillStyle=pg;ctx.fillRect(p.x+8,sy,p.w-16,9);
+  ctx.fillStyle='rgba(255,255,255,0.20)';ctx.fillRect(p.x+8,sy,p.w-16,2);
+  ctx.fillStyle='rgba(0,0,0,0.28)';
+  for(let k=0;k<7;k++)ctx.fillRect(p.x+18+k*(p.w-36)/6,sy+9,5,10);}
  const diffByObj={};scene.diffs.forEach(d=>diffByObj[d.oi]=d);
  scene.objs.forEach((o,i)=>{
   const d=diffByObj[i];let oo=o,dx=0,dy=0,skip=false,extra=false;
@@ -221,18 +290,21 @@ function drawPanel(p,side){
   }
   const px=p.x+(o.x+dx)*p.w,py=p.y+(o.y+dy)*p.h,s=o.s*(oo.s/o.s)*0.92;
   if(!skip)drawProp(oo,px,py,s);
-  if(extra)drawProp({...o,x:o.x+0.055},p.x+(o.x+0.055)*p.w,py+16,s*0.8);
+  if(extra)drawProp(o,p.x+(o.x+d.dx)*p.w,p.y+(o.y+d.dy)*p.h,s*0.85);
  });
  // found markers on BOTH panels
  scene.diffs.forEach((d,i)=>{if(!d.found)return;
-  const mx=p.x+d.x*p.w,my=p.y+d.y*p.h;
+  const dp=diffPos(d,side),mx=p.x+dp.x*p.w,my=p.y+dp.y*p.h;
   ctx.strokeStyle='#ffd166';ctx.lineWidth=5;ctx.beginPath();ctx.arc(mx,my,40,0,7);ctx.stroke();
   ctx.strokeStyle='rgba(255,209,102,0.35)';ctx.lineWidth=11;ctx.beginPath();ctx.arc(mx,my,40,0,7);ctx.stroke();
   circ(mx+30,my-30,13,'#2e9a5b');txt('✓',mx+30,my-29,15,'#fff');
   circ(mx-32,my-32,11,'#0a2e3a');txt(String(i+1),mx-32,my-31,11,'#ffd166');});
  if(hintMark&&side===1){const mx=p.x+hintMark.x*p.w,my=p.y+hintMark.y*p.h;
   ctx.strokeStyle='#ff5d5d';ctx.lineWidth=4;ctx.setLineDash([10,8]);
-  ctx.beginPath();ctx.arc(mx,my,74,0,7);ctx.stroke();ctx.setLineDash([]);}
+  ctx.beginPath();ctx.arc(mx,my,58,0,7);ctx.stroke();ctx.setLineDash([]);
+  const lx=Math.max(p.x+70,Math.min(p.x+p.w-70,mx));
+  rr(lx-62,my-88,124,26,13);ctx.fillStyle='rgba(90,16,16,0.92)';ctx.fill();
+  txt('🧭 HINT −10s',lx,my-74,14,'#ffd9d9');}
  // label chip
  rr(p.x+14,p.y+12,side?196:150,30,8);ctx.fillStyle='rgba(6,34,43,0.88)';ctx.fill();
  txt(side?'ONE WAVE LATER':'BEFORE THE TIDE',p.x+14+(side?98:75),p.y+28,14,'#ffe9a8');
@@ -249,18 +321,18 @@ function draw(){
  txt('THE TIDE DID IT',26,30,30,'#ffe9a8','left',800);
  txt('one wave later · spot the ten changes',28,58,15,'#9fd4d8','left',600,'Georgia,serif');
  txt(`Chapter ${scene.chapter+1} · ${scene.ch.name}`,640,28,21,'#ffffff');
- txt(`${scene.name} · Scene ${sceneIdx+1} of 24`,640,54,15,'#9fd4d8');
+ txt(`${scene.name} · Scene ${sceneIdx+1} of 48`,640,54,15,'#9fd4d8');
  const left=10-foundCount();
  txt(`${left} STILL HIDDEN`,1032,30,26,left?'#ffd166':'#7fe0a8','right',800);
  txt(`${foundCount()} of 10 found`,1032,58,15,'#cfe8ea','right');
- txt('SCORE '+score.toLocaleString(),1254,30,22,'#ffffff','right',800);
+ txt('SCENE SCORE '+score.toLocaleString(),1254,30,21,'#ffffff','right',800);
  txt(streak>1?`streak ×${streak}`:'',1254,58,15,'#ffd166','right');
  // tide clock bar
  rr(26,76,1228,26,13);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fill();
  const frac=Math.max(0,timeLeft/150);
  rr(26,76,1228*frac,26,13);const tg=ctx.createLinearGradient(26,0,1254,0);
  tg.addColorStop(0,'#2e9a8c');tg.addColorStop(1,frac<0.25?'#e4572e':'#3a9ac4');ctx.fillStyle=tg;ctx.fill();
- txt(`🌊 TIDE CLOCK ${fmtTime(timeLeft)}${wrong?` · ${wrong} wrong click${wrong>1?'s':''} raised the water`:''}`,640,90,16,'#ffffff');
+ txt(`🌊 TIDE CLOCK ${fmtTime(timeLeft)} · wrong click −8s · compass hint −10s${wrong?` · ${wrong} wrong so far`:''}`,640,90,16,'#ffffff');
  PANELS.forEach((p,i)=>drawPanel(p,i));
  // splashes
  splashes.forEach(s=>{ctx.strokeStyle=`rgba(160,220,255,${s.a})`;ctx.lineWidth=3;
@@ -274,33 +346,35 @@ function draw(){
  // evidence log + controls
  const found=scene.diffs.filter(d=>d.found);
  txt('EVIDENCE',26,592,14,'#ffd166','left',800);
- if(found.length)found.slice(-4).forEach((d,i)=>{
-  const label=`✓ ${d.label}`;ctx.font='600 14px Georgia,serif';
-  const wdt=ctx.measureText(label).width+22;let bx=112;
-  found.slice(-4).slice(0,i).forEach(p=>{bx+=ctx.measureText('✓ '+p.label).width+34;});
-  rr(bx,578,wdt,28,14);ctx.fillStyle='rgba(46,154,92,0.25)';ctx.fill();
-  ctx.strokeStyle='rgba(127,224,168,0.6)';ctx.lineWidth=1.4;ctx.stroke();
-  txt(label,bx+wdt/2,593,14,'#c9f2d8');});
+ if(found.length){let fs=14;const widths=()=>found.map(d=>{ctx.font=`600 ${fs}px Georgia,serif`;
+   return ctx.measureText('✓ '+d.label).width+20;});
+  while(widths().reduce((a,b)=>a+b+8,112)>1254&&fs>10)fs-=1;
+  let bx=112;found.forEach((d,i)=>{const wdt=widths()[i];
+   rr(bx,578,wdt,28,14);ctx.fillStyle='rgba(46,154,92,0.25)';ctx.fill();
+   ctx.strokeStyle='rgba(127,224,168,0.6)';ctx.lineWidth=1.4;ctx.stroke();
+   txt('✓ '+d.label,bx+wdt/2,593,fs,'#c9f2d8');bx+=wdt+8;});}
  else txt('click either picture where the tide changed something',112,592,15,'#9fd4d8','left',600);
  // chapter strip
  CHAPTERS.forEach((ch,i)=>{
-  const bx=26+i*172,bw=160,active=i===scene.chapter;
+  const bx=26+i*158,bw=150,active=i===scene.chapter;
   rr(bx,618,bw,44,10);ctx.fillStyle=active?'#ffd166':'rgba(255,255,255,0.09)';ctx.fill();
   if(active){ctx.strokeStyle='#fff3d6';ctx.lineWidth=2;ctx.stroke();}
-  const done=[0,1,2,3].filter(v=>cleared.has(i*4+v)).length;
+  const done=[0,1,2,3,4,5,6,7].filter(v=>cleared.has(i*8+v)).length;
   txt(`${i+1}. ${ch.name}`,bx+bw/2,634,15,active?'#06222b':'#e8f4f4');
-  txt(done?`${done}/4 scenes proven`:'4 scenes · 40 diffs',bx+bw/2,652,12,active?'#5a4a1a':'#9fd4d8');});
+  txt(done?`${done}/8 scenes proven`:'8 scenes · 80 diffs',bx+bw/2,652,12,active?'#5a4a1a':'#9fd4d8');});
  // buttons right
- const btns=[['HINT ×'+hints+'  [H]',1062],['LOUPE '+(loupe?'ON':'[L]'),1158]];
- btns.forEach(([label,bx])=>{rr(bx,618,92,44,10);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fill();
-  ctx.strokeStyle='rgba(255,209,102,0.7)';ctx.lineWidth=1.6;ctx.stroke();txt(label,bx+46,641,13,'#ffe9a8');});
- txt('24 scenes · 6 chapters · 240 fair differences · click either picture · arrows + Enter aim · Tab switch picture · P pause · M mute',640,690,14,'#7fb5ba');
- if(toastT>0&&toast){rr(340,96,600,34,17);ctx.fillStyle='rgba(6,34,43,0.9)';ctx.fill();
-  ctx.strokeStyle='#ffd166';ctx.lineWidth=1.6;ctx.stroke();txt(toast,640,114,16,'#ffe9a8');}
+ const btns=[['🧭 HINT ×'+hints+' · −10s [H]',982,158],['🔍 LOUPE '+(loupe?'ON':'[L]'),1148,106]];
+ btns.forEach(([label,bx,bw])=>{rr(bx,618,bw,44,10);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fill();
+  ctx.strokeStyle='rgba(255,209,102,0.7)';ctx.lineWidth=1.6;ctx.stroke();txt(label,bx+bw/2,641,13,'#ffe9a8');});
+ txt('48 scenes · 6 chapters · 480 fair differences · click either picture · arrows + Enter aim · Tab switch picture · P pause · M mute',640,690,14,'#7fb5ba');
+ if(toastT>0&&toast){ctx.font='700 16px Georgia,serif';
+  const tw=Math.min(760,ctx.measureText(toast).width+44);
+  rr(640-tw/2,532,tw,32,16);ctx.fillStyle='rgba(6,34,43,0.92)';ctx.fill();
+  ctx.strokeStyle='#ffd166';ctx.lineWidth=1.6;ctx.stroke();txt(toast,640,549,16,'#ffe9a8');}
  if(loupe)drawLoupe();
  if(paused)overlay('PAUSED','The tide waits for no one — except now.','Press P to resume');
  if(won)overlay('CASE PROVEN 🌊',`All ten changes found · score ${score.toLocaleString()} · ${fmtTime(timeLeft)} to spare`,
-  sceneIdx<23?'Press Enter for the next scene':'Every scene proven — press Enter to play again');
+  sceneIdx<47?'Press Enter for the next scene':'Every scene proven — press Enter to play again');
  if(playing&&timeLeft<=0&&!won)overlay('THE TIDE TOOK IT',`${foundCount()} of 10 proven before the water rose`,'Press R to retry this scene');
 }
 function drawLoupe(){
@@ -310,7 +384,7 @@ function drawLoupe(){
  ctx.translate(mouse.x,mouse.y);ctx.scale(2.2,2.2);ctx.translate(-mouse.x,-mouse.y);
  drawPanel(p,mouse.x<640?0:1);ctx.restore();
  ctx.strokeStyle='#ffd166';ctx.lineWidth=5;ctx.beginPath();ctx.arc(mouse.x,mouse.y,R,0,7);ctx.stroke();
- txt('2.2×',mouse.x,mouse.y-R-14,15,'#ffd166');
+ rr(mouse.x-74,mouse.y-R-30,148,26,13);ctx.fillStyle='rgba(6,34,43,0.92)';ctx.fill();txt('🔍 LOUPE 2.2×',mouse.x,mouse.y-R-16,14,'#ffe9a8');
 }
 function overlay(title,sub,foot){
  ctx.fillStyle='rgba(4,24,32,0.72)';ctx.fillRect(0,0,W,H);
@@ -320,7 +394,7 @@ function overlay(title,sub,foot){
 // ---------- interaction ----------
 function trySpot(panel,fx,fy,px,py){
  if(paused||won||timeLeft<=0)return;
- const d=scene.diffs.find(d=>!d.found&&Math.hypot(d.x-fx,(d.y-fy)*1.3)<0.075);
+ const d=scene.diffs.find(d=>!d.found&&[diffPos(d,0),diffPos(d,1)].some(q=>Math.hypot(q.x-fx,(q.y-fy)*1.3)<0.075));
  if(d){d.found=true;streak++;const gain=100+25*(streak-1);score+=gain;
   if(hintMark&&Math.hypot(hintMark.x-d.x,hintMark.y-d.y)<0.2)hintMark=null;
   toast=`✓ ${d.label} +${gain}`;toastT=2.4;sfx.found();
@@ -338,8 +412,8 @@ function toGame(e){const r=cv.getBoundingClientRect();
 cv.addEventListener('pointermove',e=>{mouse=toGame(e);});
 cv.addEventListener('pointerdown',e=>{const m=toGame(e);mouse=m;
  // chapter strip + buttons
- if(m.y>=618&&m.y<=662){for(let i=0;i<6;i++)if(m.x>=26+i*172&&m.x<=186+i*172){loadScene(i*4);return;}
-  if(m.x>=1062&&m.x<=1154){useHint();return;}if(m.x>=1158&&m.x<=1250){loupe=!loupe;return;}}
+ if(m.y>=618&&m.y<=662){for(let i=0;i<6;i++)if(m.x>=26+i*158&&m.x<=176+i*158){loadScene(i*8);return;}
+  if(m.x>=982&&m.x<=1140){useHint();return;}if(m.x>=1148&&m.x<=1254){loupe=!loupe;return;}}
  const hit=panelAt(m.x,m.y);if(hit){aim={x:hit.fx,y:hit.fy,panel:hit.panel};trySpot(hit.panel,hit.fx,hit.fy,m.x,m.y);}});
 function useHint(){if(hints<=0||paused||won){toast='No compass hints left this scene';toastT=2;return;}
  const left=scene.diffs.filter(d=>!d.found);if(!left.length)return;
@@ -358,17 +432,26 @@ addEventListener('keydown',e=>{
  if(k==='arrowright'||k==='d')aim.x=Math.min(0.98,aim.x+step);
  if(k==='arrowup'||k==='w')aim.y=Math.max(0.03,aim.y-step);
  if(k==='arrowdown'||k==='s')aim.y=Math.min(0.97,aim.y+step);
- if(k>='1'&&k<='6')loadScene((+k-1)*4);
+ if(k>='1'&&k<='6')loadScene((+k-1)*8);
 });
 // ---------- screenshot staging (real game states) ----------
 if(SHOT){
- const conf={'1':[0,4,1240,3,118],'2':[5,5,1475,4,96],'3':[17,4,1180,2,132],'4':[21,6,1890,5,74]}[SHOT]||[0,4,1240,3,118];
+ // one consistent story: scene score is this scene only (100 + 25 per
+ // streak step), earlier chapters proven in the strip
+ const conf={'1':[0,4,475,3,118,0],'2':[9,5,650,4,96,8],'3':[33,4,450,2,132,32],'4':[41,6,850,5,74,40]}[SHOT]||[0,4,475,3,118,0];
  loadScene(conf[0]);score=conf[2];streak=conf[3];timeLeft=conf[4];
+ cleared=new Set([...Array(conf[5]).keys()]);
  scene.diffs.slice(0,conf[1]).forEach(d=>d.found=true);
  toast=`✓ ${scene.diffs[conf[1]-1].label} +${100+25*(conf[3]-1)}`;toastT=9;
- if(SHOT==='3'){loupe=true;const p=PANELS[1],d=scene.diffs[conf[1]];
-  mouse={x:p.x+d.x*p.w,y:p.y+d.y*p.h};}
- if(SHOT==='4'){hints=2;const d=scene.diffs[conf[1]];hintMark={x:d.x,y:d.y};}
+ if(SHOT==='3'){loupe=true;const p=PANELS[1];
+  const d=scene.diffs.slice(conf[1]).find(d=>['colour','missing','sign'].includes(d.kind)&&d.x>0.25&&d.x<0.8&&d.y>0.35&&d.y<0.8)||scene.diffs[conf[1]];
+  const dp=diffPos(d,1);mouse={x:p.x+dp.x*p.w,y:p.y+dp.y*p.h};
+  toast='🔍 Loupe 2.2× — compare with the left picture';}
+ if(SHOT==='4'){hints=2;
+  const left=scene.diffs.filter(d=>!d.found&&['colour','sign','resized','flipped'].includes(d.kind));
+  const d=left.sort((a,b)=>Math.min(...scene.diffs.filter(f=>f.found).map(f=>Math.hypot(f.x-b.x,f.y-b.y)))
+   -Math.min(...scene.diffs.filter(f=>f.found).map(f=>Math.hypot(f.x-a.x,f.y-a.y))))[0];
+  hintMark=diffPos(d,1);toast='🧭 The compass circles one change (−10s)';}
  draw();
 }else{
  loadScene(0);let last=performance.now();
@@ -378,4 +461,4 @@ if(SHOT){
   splashes=splashes.filter(s=>(s.r+=dt*90,s.a-=dt*1.6,s.a>0));
   draw();requestAnimationFrame(loop);})(last);
 }
-window.__tide={get scene(){return scene;},loadScene,trySpot,get score(){return score;}};
+window.__tide={get scene(){return scene;},loadScene,trySpot,totalScenes:TOTAL_SCENES,get score(){return score;}};
