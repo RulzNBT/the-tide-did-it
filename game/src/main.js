@@ -145,10 +145,47 @@ function paintFill(x,y,rad,c){if(c.startsWith('rgba')||rad<8||paintDetail<0.5){c
  const g=ctx.createRadialGradient(x-rad*0.45,y-rad*0.55,rad*0.15,x,y,rad*1.25);
  g.addColorStop(0,shadeAny(c,1.22));g.addColorStop(0.55,c);g.addColorStop(1,shadeAny(c,0.68));
  ctx.fillStyle=g;}
-function circ(x,y,r,c){paintFill(x,y,r,c);ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();}
-function ell(x,y,rx,ry,c){paintFill(x,y,Math.max(rx,ry),c);ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,7);ctx.fill();}
-function tri(x,y,w,h,c){paintFill(x,y-h/2,Math.max(w,h)/2,c);ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x-w/2,y);ctx.lineTo(x+w/2,y);ctx.closePath();ctx.fill();}
-function line(x1,y1,x2,y2,c,w=2){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+// Raster-painterly rendering: a prop is not a flat vector shape with a
+// black outline, it is built up from thick broken-colour brush dabs
+// clipped inside its silhouette, with a dry-brush pigment edge. The
+// dab pattern is seeded from the prop itself, so the same prop paints
+// identically in both pictures and texture never fakes a difference.
+let paintingProp=false,propSeed=0,propShape=0;
+function dabPaint(cx,cy,rad,c){
+ if(!paintingProp||paintDetail<0.5||rad<7||c.startsWith('rgba'))return;
+ propShape++;const hr=rng(propSeed*31+propShape*977);
+ ctx.save();ctx.clip();
+ const n=Math.round(rad*0.45);
+ for(let i=0;i<n;i++){const a=hr()*Math.PI*2,d=Math.sqrt(hr())*rad*0.92;
+  const bx=cx+Math.cos(a)*d,by=cy+Math.sin(a)*d*0.82;
+  const warm=hr();
+  ctx.globalAlpha=0.13+hr()*0.17;
+  ctx.fillStyle=warm<0.14?'#fff0c8':warm<0.26?'#1d2a3a':shadeAny(c,0.74+hr()*0.58);
+  ctx.beginPath();ctx.ellipse(bx,by,4+hr()*rad*0.42,1.8+hr()*3.6,-0.45+hr()*0.9,0,7);ctx.fill();}
+ // impasto ridges: light catching the top of thick paint, shadow below
+ for(let i=0;i<Math.round(rad*0.25);i++){const bx=cx+(hr()-0.5)*rad*1.5,by=cy+(hr()-0.5)*rad*1.3,len=6+hr()*rad*0.7;
+  ctx.globalAlpha=0.20+hr()*0.16;ctx.strokeStyle=shadeAny(c,1.38);ctx.lineWidth=1.7;
+  ctx.beginPath();ctx.moveTo(bx,by);ctx.quadraticCurveTo(bx+len/2,by-2,bx+len,by+(hr()-0.5)*4);ctx.stroke();
+  ctx.globalAlpha=0.16;ctx.strokeStyle=shadeAny(c,0.55);
+  ctx.beginPath();ctx.moveTo(bx,by+2.2);ctx.lineTo(bx+len*0.85,by+2.6);ctx.stroke();}
+ ctx.globalAlpha=1;ctx.restore();
+ // broken pigment edge instead of a vector outline: dark where the
+ // brush loaded, missing where it ran dry, light where it caught
+ ctx.save();ctx.globalAlpha=0.55;ctx.strokeStyle=shadeAny(c,0.5);ctx.lineWidth=2.8;
+ ctx.setLineDash([22,6,9,5]);ctx.stroke();ctx.setLineDash([]);
+ ctx.globalAlpha=0.4;ctx.strokeStyle='rgba(255,248,231,0.8)';ctx.lineWidth=1.3;
+ ctx.setLineDash([7,15]);ctx.stroke();ctx.setLineDash([]);ctx.restore();}
+function circ(x,y,r,c){paintFill(x,y,r,c);ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();dabPaint(x,y,r,c);}
+function ell(x,y,rx,ry,c){paintFill(x,y,Math.max(rx,ry),c);ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,7);ctx.fill();dabPaint(x,y,Math.max(rx,ry),c);}
+function tri(x,y,w,h,c){paintFill(x,y-h/2,Math.max(w,h)/2,c);ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x-w/2,y);ctx.lineTo(x+w/2,y);ctx.closePath();ctx.fill();dabPaint(x,y-h/2,Math.max(w,h)/2,c);}
+function line(x1,y1,x2,y2,c,w=2){
+ if(paintingProp&&paintDetail>=0.5&&w>=2.4){ // a painted stroke, not a ruled line
+  ctx.save();ctx.lineCap='round';
+  [[0,0,0.85,w],[-1.4,1.2,0.35,w*0.7],[1.3,-1.1,0.3,w*0.55]].forEach(([ox,oy,al,lw])=>{
+   ctx.globalAlpha=al;ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.beginPath();
+   ctx.moveTo(x1+ox,y1+oy);ctx.quadraticCurveTo((x1+x2)/2+ox,(y1+y2)/2+oy-1.5,x2+ox,y2+oy);ctx.stroke();});
+  ctx.restore();return;}
+ ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
 function txt(s,x,y,size,c,align='center',weight=700,font='Georgia,serif'){ctx.fillStyle=c;ctx.font=`${weight} ${size}px ${font}`;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(s,x,y);}
 function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;
  r=Math.min(255,Math.max(0,Math.round(r*f)));g=Math.min(255,Math.max(0,Math.round(g*f)));b=Math.min(255,Math.max(0,Math.round(b*f)));
@@ -195,6 +232,14 @@ function drawBG(x,y,w,h,sc,side){
   ctx.quadraticCurveTo(bx+len/2,by-2.5,bx+len,by+(tr()-0.5)*4);ctx.stroke();
   ctx.strokeStyle='rgba(255,252,240,0.07)';ctx.lineWidth=1.3;
   ctx.beginPath();ctx.moveTo(bx,by-2.6);ctx.lineTo(bx+len*0.8,by-3.4);ctx.stroke();}
+ // broken-colour sky: short thick strokes of neighbouring hues laid
+ // side by side instead of one smooth gradient — optical mixing, the
+ // way a painted sky is actually built. Seeded identical both panels.
+ for(let i=0;i<(paintDetail<0.5?0:150);i++){const bx=x+tr()*w,by=y+tr()*h*0.4,len=18+tr()*58;
+  ctx.globalAlpha=0.06+tr()*0.1;
+  ctx.fillStyle=wash[Math.floor(tr()*wash.length)];
+  ctx.beginPath();ctx.ellipse(bx,by,len/2,2.2+tr()*4.6,(tr()-0.5)*0.22,0,7);ctx.fill();}
+ ctx.globalAlpha=1;
  const r=rng(sc.chapter*31+sc.variant*7+5);
  // three receding painted ridges behind the landmark layer
  for(let layer=0;layer<3;layer++){const base=y+h*(0.30+layer*0.035),amp=h*(0.11-layer*0.025);
@@ -663,6 +708,13 @@ function drawBG(x,y,w,h,sc,side){
   ctx.strokeStyle=r()<0.55?'rgba(255,240,205,0.10)':'rgba(20,14,8,0.12)';
   ctx.lineWidth=2+r()*4;ctx.beginPath();ctx.moveTo(gx,gyy);
   ctx.lineTo(gx+(gx-(x+w/2))*0.12+len,gyy+3+r()*5);ctx.stroke();}
+ // thick terrain paint: directional impasto strokes following the
+ // terraces, broken colour over the ground wash, identical both panels
+ for(let i=0;i<(paintDetail<0.5?0:140);i++){const gx=x+r()*w,gyy=gy+r()*h*0.58,len=16+r()*56;
+  ctx.globalAlpha=0.07+r()*0.11;
+  ctx.fillStyle=r()<0.4?shade(ch.ground,1.3+r()*0.3):r()<0.7?shade(ch.ground,0.62+r()*0.25):ch.accent;
+  ctx.beginPath();ctx.ellipse(gx,gyy,len/2,2+r()*4,(r()-0.5)*0.3,0,7);ctx.fill();}
+ ctx.globalAlpha=1;
  for(let i=0;i<34*paintDetail;i++){const px=x+r()*w,py=gy+h*(0.06+r()*0.44),pw2=16+r()*40;
   // a puddle of reflected sky on the terrain, shimmering at its edge
   ell(px,py,pw2,3.5+r()*5,'rgba(190,230,240,0.20)');
@@ -689,35 +741,58 @@ function drawBG(x,y,w,h,sc,side){
 // ---------- props (each drawn with shading + outline + shadow) ----------
 function drawProp(o,x,y,s){
  const c=o.c,c2=o.c2,dark='rgba(30,25,20,0.85)';
- ell(x+7*s,y+27*s,30*s,6.5*s,'rgba(12,10,16,0.20)');
- ell(x+3*s,y+26*s,24*s,5*s,'rgba(12,10,16,0.24)');
+ // soft cast shadow and a dark atmospheric halo: the prop separates
+ // from the busy painted ground by tone, not by a black vector outline
+ ell(x+8*s,y+28*s,32*s,7*s,'rgba(12,10,16,0.20)');
+ ell(x+3*s,y+26*s,25*s,5*s,'rgba(12,10,16,0.26)');
+ if(paintDetail>=0.5){const halo=ctx.createRadialGradient(x,y-4*s,6*s,x,y-4*s,48*s);
+ halo.addColorStop(0,'rgba(14,20,24,0.16)');halo.addColorStop(0.75,'rgba(14,20,24,0.07)');
+ halo.addColorStop(1,'rgba(14,20,24,0)');
+ ctx.fillStyle=halo;ctx.beginPath();ctx.ellipse(x,y-4*s,48*s,44*s,0,0,7);ctx.fill();}
  ctx.save();ctx.translate(x,y);ctx.rotate(o.rot||0);if(o.flip)ctx.scale(-1,1);ctx.scale(s,s);ctx.lineWidth=2.4;ctx.strokeStyle=dark;
  ctx.shadowBlur=0;
+ paintingProp=true;propSeed=o.seed;propShape=0;
  let fi=0;
  const F=(col)=>{fi++;
-  if(col.startsWith('rgba')){ctx.fillStyle=col;ctx.fill();ctx.stroke();return;}
+  if(col.startsWith('rgba')){ctx.fillStyle=col;ctx.fill();return;}
+  // dry-brush silhouette: the shape is laid down offset in translucent
+  // pigment first, so its edge is irregular paint, never a ruled line
+  if(paintDetail>=0.5){ctx.save();ctx.globalAlpha=0.34;ctx.fillStyle=shadeAny(col,0.62);
+   ctx.translate(-1.7,1.3);ctx.fill();ctx.translate(3.4,-2.4);
+   ctx.globalAlpha=0.26;ctx.fillStyle=shadeAny(col,1.18);ctx.fill();ctx.restore();}
   const g=ctx.createLinearGradient(-34,-40,30,34);
-  g.addColorStop(0,shadeAny(col,1.24));g.addColorStop(0.5,col);g.addColorStop(1,shadeAny(col,0.64));
+  g.addColorStop(0,shadeAny(col,1.26));g.addColorStop(0.5,col);g.addColorStop(1,shadeAny(col,0.6));
   ctx.fillStyle=g;ctx.fill();
   ctx.save();ctx.clip();
   const hr=rng(o.seed*7+fi*131);
-  for(let i=0;i<(paintDetail<0.5?0:20);i++){const hx=-38+hr()*76,hy=-40+hr()*76,len=10+hr()*30;
-   ctx.strokeStyle=hr()<0.55?'rgba(255,246,220,0.13)':'rgba(24,16,10,0.13)';
-   ctx.lineWidth=1.6+hr()*3;ctx.beginPath();ctx.moveTo(hx,hy);
-   ctx.quadraticCurveTo(hx+len/2,hy-3+hr()*6,hx+len,hy+(hr()-0.5)*8);ctx.stroke();}
+  // the surface itself: thick broken-colour dabs of the prop's own
+  // pigment, warmed where light lands and cooled in shadow — this is
+  // the raster-painterly body of the prop, seeded per prop and shape
+  for(let i=0;i<(paintDetail<0.5?2:16);i++){
+   const hx=-40+hr()*80,hy=-42+hr()*78,warm=hr();
+   ctx.globalAlpha=0.13+hr()*0.18;
+   ctx.fillStyle=warm<0.15?'#fff0c8':warm<0.27?'#1d2a3a':shadeAny(col,0.72+hr()*0.62);
+   ctx.beginPath();ctx.ellipse(hx,hy,7+hr()*19,2.6+hr()*5,-0.45+hr()*0.9,0,7);ctx.fill();}
+  ctx.globalAlpha=1;
+  for(let i=0;i<(paintDetail<0.5?0:10);i++){const hx=-38+hr()*76,hy=-40+hr()*76,len=8+hr()*26;
+   ctx.globalAlpha=0.22+hr()*0.18;ctx.strokeStyle=shadeAny(col,1.4);ctx.lineWidth=1.8;
+   ctx.beginPath();ctx.moveTo(hx,hy);ctx.quadraticCurveTo(hx+len/2,hy-2.4,hx+len,hy+(hr()-0.5)*5);ctx.stroke();
+   ctx.globalAlpha=0.17;ctx.strokeStyle=shadeAny(col,0.52);
+   ctx.beginPath();ctx.moveTo(hx,hy+2.4);ctx.lineTo(hx+len*0.85,hy+2.8);ctx.stroke();}
+  ctx.globalAlpha=1;
   const pg2=ctx.createRadialGradient(-16+hr()*20,-24+hr()*16,3,0,-6,52);
-  pg2.addColorStop(0,'rgba(255,246,220,0.16)');pg2.addColorStop(0.6,'rgba(0,0,0,0)');
-  pg2.addColorStop(1,'rgba(20,12,8,0.14)');
+  pg2.addColorStop(0,'rgba(255,246,220,0.17)');pg2.addColorStop(0.6,'rgba(0,0,0,0)');
+  pg2.addColorStop(1,'rgba(20,12,8,0.16)');
   ctx.fillStyle=pg2;ctx.fillRect(-46,-48,92,88);
   const lg2=ctx.createLinearGradient(0,-44,0,6);
-  lg2.addColorStop(0,'rgba(255,244,205,0.28)');lg2.addColorStop(1,'rgba(255,244,205,0)');
+  lg2.addColorStop(0,'rgba(255,244,205,0.3)');lg2.addColorStop(1,'rgba(255,244,205,0)');
   ctx.fillStyle=lg2;ctx.fillRect(-44,-46,88,54);
   ctx.restore();
-  ctx.strokeStyle='rgba(38,28,20,0.35)';ctx.lineWidth=4.6;ctx.stroke();
-  ctx.strokeStyle=dark;ctx.lineWidth=2.2;ctx.stroke();
-  // broken light edge: paint laid with a dry brush, not a vector line
-  ctx.strokeStyle='rgba(255,248,231,0.38)';ctx.lineWidth=1.5;
-  ctx.setLineDash([13,9]);ctx.stroke();ctx.setLineDash([]);};
+  // broken pigment edge: loaded, dry, and light-caught in turns
+  if(paintDetail>=0.5){ctx.save();ctx.globalAlpha=0.6;ctx.strokeStyle=shadeAny(col,0.48);ctx.lineWidth=3;
+  ctx.setLineDash([24,6,10,5]);ctx.stroke();ctx.setLineDash([]);
+  ctx.globalAlpha=0.42;ctx.strokeStyle='rgba(255,248,231,0.85)';ctx.lineWidth=1.4;
+  ctx.setLineDash([8,16]);ctx.stroke();ctx.setLineDash([]);ctx.restore();}};
  switch(o.type){
  case 'boat':ctx.beginPath();ctx.moveTo(-34,14);ctx.lineTo(34,14);ctx.lineTo(22,28);ctx.lineTo(-22,28);ctx.closePath();F(c);
   line(0,14,0,-34,dark,3);ctx.beginPath();ctx.moveTo(2,-34);ctx.lineTo(2,10);ctx.lineTo(26,10);ctx.closePath();F('#f4f1de');
@@ -734,7 +809,7 @@ function drawProp(o,x,y,s){
   circ(13,-8,2.2,dark);circ(21,-8,2.2,dark);ctx.strokeStyle=c;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-20,12);ctx.quadraticCurveTo(-36,2,-32,-18);ctx.stroke();
   ctx.strokeStyle=dark;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(-32,-18);ctx.lineTo(-28,-24);ctx.stroke();break;
  case 'sign':line(0,28,0,-4,dark,4);const sbw=o.sign.length>=8?114:96;
-  rr(-sbw/2,-40,sbw,36,4);F(c);rr(-sbw/2,-40,sbw,36,4);ctx.stroke();
+  rr(-sbw/2,-40,sbw,36,4);F(c); // lettering stays crisp: the word is the difference
   ctx.save();if(o.flip)ctx.scale(-1,1);
   // ink follows the board: white text on a cream/yellow board was
   // unreadable on 105 of 240 signs, including sign differences
@@ -899,6 +974,7 @@ function drawProp(o,x,y,s){
  // aerial perspective: back rows sit in haze, front rows stay saturated
  if(o.row<2){ctx.globalAlpha=(2-o.row)*0.055;ctx.fillStyle='#e8f2ee';
   ctx.beginPath();ctx.ellipse(0,-4,42,40,0,0,7);ctx.fill();ctx.globalAlpha=1;}
+ paintingProp=false;
  ctx.restore();
 }
 // ---------- panels ----------
@@ -1024,6 +1100,39 @@ function paintPanel(p,side){
  rr(p.x+14,p.y+12,side?196:150,30,8);ctx.fillStyle='rgba(6,34,43,0.88)';ctx.fill();
  txt(side?'ONE WAVE LATER':'BEFORE THE TIDE',p.x+14+(side?98:75),p.y+28,14,'#ffe9a8');
 }
+// The raster finish, applied per pixel to the pre-rendered panel:
+// impasto relief (light raking across thick paint from the upper
+// left), canvas weave, pigment grain and a warm saturation grade.
+// Grain and weave are a pure function of panel coordinates, so both
+// pictures receive byte-identical texture; relief follows the image
+// itself, so it can only ever emphasise a real difference.
+function rasterFinish(c){
+ // processed at half resolution and blended back over the sharp 2x
+ // painting: same relief, grain and grade for a quarter of the pixels,
+ // and sign lettering keeps its edge under the blend
+ const w=c.width>>1,h=c.height>>1;
+ const tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;
+ const g=tmp.getContext('2d');g.drawImage(c,0,0,w,h);
+ const img=g.getImageData(0,0,w,h),d=img.data;
+ const lum=new Uint8Array(w*h);
+ for(let i=0,j=0;i<d.length;i+=4,j++)
+  lum[j]=(d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114)|0;
+ const tile=rasterFinish.tile||(rasterFinish.tile=(()=>{const t=new Int8Array(256*256);
+  for(let i=0;i<t.length;i++){let hash=(i*374761393)^0x5bf03635;
+   hash=(hash^(hash>>13))*1274126177;hash^=hash>>16;t[i]=((hash&255)-128)/42;}return t;})());
+ for(let y=0;y<h;y++){const y0=y>2?y-2:0,y1=y<h-3?y+2:h-1,row=y*w,row0=y0*w,row1=y1*w;
+  const weaveY=(y%3===0)?-1:0,tileRow=(y&255)*256;
+  for(let x=0;x<w;x++){
+   const j=row+x,i=j*4;
+   const x0=x>2?x-2:0,x1=x<w-3?x+2:w-1;
+   const t=((lum[row0+x0]-lum[row1+x1])>>2)+tile[tileRow+(x&255)]+weaveY+((x%3===0)?-1:0);
+   const avg=lum[j];
+   d[i]=avg+((d[i]-avg)*9>>3)+t+3;
+   d[i+1]=avg+((d[i+1]-avg)*9>>3)+t;
+   d[i+2]=avg+((d[i+2]-avg)*9>>3)+t-3;}}
+ g.putImageData(img,0,0);
+ const main=c.getContext('2d');main.save();main.setTransform(1,0,0,1,0,0);main.globalAlpha=0.62;
+ main.imageSmoothingEnabled=true;main.drawImage(tmp,0,0,c.width,c.height);main.restore();}
 function panelImg(p,side){
  const key=sceneIdx+'';
  if(panelCache.key!==key){panelCache.key=key;panelCache.imgs=[null,null];}
@@ -1032,7 +1141,9 @@ function panelImg(p,side){
   const main=ctx;ctx=c.getContext('2d');
   ctx.scale(2,2);ctx.translate(-p.x,-p.y);
   rr(p.x,p.y,p.w,p.h,10);ctx.clip();paintPanel(p,side);
-  ctx=main;panelCache.imgs[side]=c;}
+  ctx=main;
+  if(paintDetail>=0.5)rasterFinish(c);
+  panelCache.imgs[side]=c;}
  return panelCache.imgs[side];
 }
 function drawPanel(p,side){
