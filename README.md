@@ -1,22 +1,33 @@
 # THE TIDE DID IT — One Wave Later
 
-Spot-the-difference investigation for make.fun: the tide passed through
-each scene and quietly changed things. 384 scenes in 12 chapters —
-Harbor Dawn, Night Market, Conservatory, Night Train, Coral Reef, Snow
-Village, Autumn Orchard, Desert Oasis, Bamboo Grove, Carnival Lights,
-Observatory Library and Volcano Springs — hiding 10 to 15 fair
-differences a scene, 4,800 in all, every one named in the evidence log
-when proven. Nine modes: Story (wrong clicks raise the water and cost
-8 seconds), Zen (no clock, no costs), Blitz (half the clock, double
-gains), Lantern (both pictures in darkness except a lit circle), Purist
-(no hint, no loupe, triple gains), Precision (clicks must land close),
-Three Strikes, Memory (the second picture fades in and out) and Endless
-Tide (chain scenes, the clock carries over). A compass hint circles one
-change, a 2.2x loupe inspects either picture, and the tide atlas maps
-all 384 scenes with a painted thumbnail of every chapter. Each chapter
-hides more differences on a tighter clock with fewer hints (180s/3 hints
-down to 125s/1); progress and best scores persist, missed changes are
-revealed when the tide wins, and the game resumes where you left off.
+Spot-the-difference investigation for make.fun: Madame Brine, the Tide
+Warden, passed through each scene and quietly changed things — and she
+keeps raising the water while you hunt, calling a wave every fifty
+seconds that steals five seconds of tide clock. 512 scenes in 16
+chapters — Harbor Dawn, Night Market, Conservatory, Night Train, Coral
+Reef, Snow Village, Autumn Orchard, Desert Oasis, Bamboo Grove,
+Carnival Lights, Observatory Library, Volcano Springs, Waterfall
+Grotto, Aurora Tundra, Jungle Temple and Crystal Cavern — hiding 12 to
+18 fair differences a scene, 7,872 in all, every one named in the
+evidence log when proven. Sixteen modes: Story (wrong clicks raise the
+water and cost 8 seconds), Zen (no clock, no costs), Blitz (half the
+clock, double gains), Lantern (both pictures in darkness except a lit
+circle), Purist (no hint, no loupe, triple gains), Precision (clicks
+must land close), Three Strikes, Memory (the second picture fades in
+and out), Endless Tide (chain scenes, the clock carries over), Storm
+(the clock drains faster), Fragile (wrong clicks shatter hints), Duo
+(finds alternate pictures), Fading (markers whisper away), Veil (both
+pictures sink in turns), Golden (the first find pays five times) and
+Tidefall (every find drains the clock faster). Twenty-four wager
+gambits let you stake tide-clock seconds up front for a score
+multiplier if the condition — flawless, unaided, swift, a long streak,
+a fast opening, a comeback — still holds when the case is proven; fail
+and Madame Brine keeps the stake. A compass hint circles one change, a
+2.2x loupe inspects either picture, and the tide atlas maps all 512
+scenes with a painted thumbnail of every chapter. Each chapter hides
+more differences on a tighter clock with fewer hints (205s/3 hints down
+to 145s/1); progress and best scores persist, missed changes are
+revealed when Brine wins, and the game resumes where you left off.
 
 Run locally: `node serve.ts`, then open http://localhost:8080
 

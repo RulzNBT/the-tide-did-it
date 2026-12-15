@@ -1,10 +1,11 @@
 // THE TIDE DID IT — One Wave Later. A spot-the-difference investigation:
-// the tide passed through each scene and quietly changed things.
-// 12 chapters x 32 scenes = 384 scenes; chapters hide 10 to 15 fair
-// differences a scene, 4,800 in all. Nine modes (Story, Zen, Blitz,
-// Lantern, Purist, Precision, Three Strikes, Memory, Endless Tide)
-// and a tide atlas of all 384 scenes. Click either picture; in Story
-// a wrong click raises the water and costs 8 seconds.
+// Madame Brine, the Tide Warden, passed through each scene and quietly
+// changed things, and she keeps raising the water while you hunt.
+// 16 chapters x 32 scenes = 512 scenes; chapters hide 12 to 18 fair
+// differences a scene, 7,872 in all. Sixteen modes, twenty-four wager
+// gambits (stake tide-clock seconds now for a score multiplier if the
+// condition holds), and a tide atlas of all 512 scenes. Click either
+// picture; in Story a wrong click raises the water and costs 8 seconds.
 import { CHAPTERS, makeScene, diffPos, rng } from './scenes.js';
 const cv=document.getElementById('game');let ctx=cv.getContext('2d');
 const W=1280,H=720;let DPR=1;
@@ -17,12 +18,14 @@ let sceneIdx=0,scene=makeScene(0,0),score=0,streak=0,wrong=0,timeLeft=150,playin
 let muted=localStorage.getItem('tide-muted')==='1';
 let hints=3,hintsUsed=0,timeBonus=0,sceneTime=180,loupe=false,atlasOpen=false,helpOpen=false,mode=localStorage.getItem('tide-mode')||'story',mouse={x:640,y:360},aim={x:0.3,y:0.45,panel:0},hintMark=null,toast='',toastT=0,shake=0,splashes=[],won=false;
 let chainScore=0,chainScenes=0,carryClock=0;
+let gambitOpen=false,activeGambit=null,gambitBonus=0,gambitWon=null;
+let wardenTimer=50,wardenTaunt=0,nextPanel=null,sceneElapsed=0,firstFindAt=null,maxStreak=0;
 // chapters raise the difficulty three ways at once: more differences
-// hidden (10 up to 15), less tide-clock (180s down to 125s, so seconds
-// per difference fall from 18 to about 8) and fewer compass hints
-const chapterClock=ch=>180-ch*5, chapterHints=ch=>ch<4?3:ch<8?2:1;
-const chapterDiffs=ch=>10+Math.floor(ch/2);
-// nine real modes, each changing the rules, not just the label: clock,
+// hidden (12 up to 18), less tide-clock (205s down to 145s, so seconds
+// per difference fall from 17 to about 8) and fewer compass hints
+const chapterClock=ch=>205-ch*4, chapterHints=ch=>ch<6?3:ch<11?2:1;
+const chapterDiffs=ch=>Math.min(18,12+Math.floor(ch/2));
+// sixteen real modes, each changing the rules, not just the label: clock,
 // wrong/hint costs, score gain, click precision, tools, strikes, fog,
 // a fading second picture, and an endless chain that carries its clock
 const MODE_RULES={
@@ -35,7 +38,56 @@ const MODE_RULES={
  strikes:{label:'3 STRIKES',clock:1.5,wrong:0,hint:10,gain:2,radius:0.075,strikes:3,desc:'three wrong clicks and the tide takes the scene, double gains'},
  memory:{label:'MEMORY',clock:1.5,wrong:8,hint:10,gain:2,radius:0.075,memory:true,desc:'the second picture fades in and out — prove it from memory'},
  endless:{label:'ENDLESS',clock:1,wrong:8,hint:10,gain:1,radius:0.075,endless:true,desc:'chain scenes, the clock carries over with a 45s bonus each case'},
+ storm:{label:'STORM',clock:0.8,wrong:15,hint:10,gain:2,radius:0.075,drain:1.3,desc:'the clock drains 30% faster, wrong clicks cost 15s, double gains'},
+ fragile:{label:'FRAGILE',clock:1.25,wrong:8,hint:10,gain:2,radius:0.075,loseHint:true,desc:'every wrong click also shatters a compass hint, double gains'},
+ duo:{label:'DUO',clock:1.25,wrong:8,hint:10,gain:2,radius:0.075,alternate:true,desc:'finds must alternate pictures — left, right, left — double gains'},
+ fading:{label:'FADING',clock:1.25,wrong:8,hint:10,gain:2,radius:0.075,fadeMarkers:true,desc:'gold markers fade to a whisper after four seconds, double gains'},
+ veil:{label:'VEIL',clock:1.5,wrong:8,hint:10,gain:2,radius:0.075,veil:true,desc:'both pictures sink under the veil in turns — study, then remember'},
+ golden:{label:'GOLDEN',clock:1,wrong:8,hint:10,gain:1,radius:0.075,goldenFirst:true,desc:'the first find of each scene pays five times — open well'},
+ tidefall:{label:'TIDEFALL',clock:1.5,wrong:8,hint:10,gain:2,radius:0.075,drainPerFind:0.09,desc:'every find makes the tide drain faster, double gains'},
 };
+// twenty-four wager gambits: stake tide-clock seconds the moment you
+// take one (B, or the GAMBIT button), and if its condition still holds
+// when the case is proven, the scene score is multiplied. Lose the
+// condition and the stake is simply gone — Madame Brine keeps it.
+const GAMBITS=[
+ ['Flawless Tide',15,3,'flawless','win with no wrong click'],
+ ['No Compass',10,2,'nohint','win without a hint'],
+ ['Swift Current',15,2.5,'swift','win with 40% of the clock left'],
+ ['Long Streak',10,2,'streak6','reach a streak of six'],
+ ['First Splash',8,2,'firstfast','first find inside 12 seconds'],
+ ['Comeback Wave',8,2.5,'comeback','win after two or more wrong clicks'],
+ ['Iron Nerves',20,4,'flawless','win with no wrong click'],
+ ['Blind Compass',15,3,'nohint','win without a hint'],
+ ['Racing Tide',20,3.5,'swift','win with 40% of the clock left'],
+ ['Golden Chain',15,3,'streak6','reach a streak of six'],
+ ['Opening Bell',12,2.5,'firstfast','first find inside 12 seconds'],
+ ['Against the Water',12,3,'comeback','win after two or more wrong clicks'],
+ ['Perfect Proof',25,5,'flawless','win with no wrong click'],
+ ['Unaided Eye',20,4,'nohint','win without a hint'],
+ ['Half the Tide',25,4,'swift','win with 40% of the clock left'],
+ ['Unbroken Chain',20,4,'streak6','reach a streak of six'],
+ ['Lightning Open',18,3.5,'firstfast','first find inside 12 seconds'],
+ ['Deep Water',18,4,'comeback','win after two or more wrong clicks'],
+ ['Wardens Dare',30,6,'flawless','win with no wrong click'],
+ ['Silent Compass',25,5,'nohint','win without a hint'],
+ ['Beating the Bell',30,5,'swift','win with 40% of the clock left'],
+ ['Chain of Gold',25,5,'streak6','reach a streak of six'],
+ ['First Wave',22,4,'firstfast','first find inside 12 seconds'],
+ ['Last Stand',22,5,'comeback','win after two or more wrong clicks'],
+].map(([name,stake,mult,cond,desc])=>({name,stake,mult,cond,desc}));
+function gambitHolds(g){
+ if(g.cond==='flawless')return wrong===0;
+ if(g.cond==='nohint')return hintsUsed===0;
+ if(g.cond==='swift')return timeLeft>=sceneTime*0.4;
+ if(g.cond==='streak6')return maxStreak>=6;
+ if(g.cond==='firstfast')return firstFindAt!==null&&firstFindAt<=12;
+ if(g.cond==='comeback')return wrong>=2;
+ return false;}
+// Madame Brine, the Tide Warden: she changed the scenes, she taunts
+// from the tide bar, and every fifty seconds she calls a wave that
+// steals five seconds of clock. Zen is the one mode she leaves alone.
+const WARDEN_TAUNTS=['I changed a few things, darling.','The water is patient. Are you?','Every wrong click feeds my tide.','Tick, tock, little investigator.','I have all the time in the sea.','Prove it before I raise it again.'];
 const MODES=Object.keys(MODE_RULES);
 if(!MODE_RULES[mode])mode='story';
 const rules=()=>MODE_RULES[mode];
@@ -46,18 +98,19 @@ const hintCost=()=>rules().hint;
 let aimVisible=false,lastTickSec=150;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const setStatus=s=>{document.getElementById('status').textContent=s;};
-let cleared=new Set(JSON.parse(localStorage.getItem('tide-cleared-v4')||'[]'));
-let bestScores=JSON.parse(localStorage.getItem('tide-best-v4')||'{}');
+let cleared=new Set(JSON.parse(localStorage.getItem('tide-cleared-v5')||'[]'));
+let bestScores=JSON.parse(localStorage.getItem('tide-best-v5')||'{}');
 const foundCount=()=>scene.diffs.filter(d=>d.found).length;
-const TOTAL_SCENES=384, PER_CHAPTER=32;
+const TOTAL_SCENES=512, PER_CHAPTER=32;
 function loadScene(i){sceneIdx=((i%TOTAL_SCENES)+TOTAL_SCENES)%TOTAL_SCENES;scene=makeScene(Math.floor(sceneIdx/PER_CHAPTER),sceneIdx%PER_CHAPTER);
  sceneTime=chapterClock(scene.chapter)*rules().clock;
  if(rules().endless&&carryClock>0){sceneTime=carryClock;carryClock=0;}
  timeLeft=sceneTime;lastTickSec=sceneTime;
- wrong=0;streak=0;score=0;timeBonus=0;hints=chapterHints(scene.chapter);hintsUsed=0;hintMark=null;won=false;playing=true;paused=false;
- if(!SHOT)localStorage.setItem('tide-scene-v4',String(sceneIdx));
- toast=`Scene ${sceneIdx+1} of 384 — ${scene.diffs.length} changes hide here`;toastT=3;
- setStatus(`${scene.ch.name}: ${scene.name}. Scene ${sceneIdx+1} of 384, ${scene.diffs.length} changes hidden, mode ${rules().label}.`);}
+ wrong=0;streak=0;maxStreak=0;score=0;timeBonus=0;hints=chapterHints(scene.chapter);hintsUsed=0;hintMark=null;won=false;playing=true;paused=false;
+ activeGambit=null;gambitBonus=0;gambitWon=null;gambitOpen=false;wardenTimer=50;nextPanel=null;sceneElapsed=0;firstFindAt=null;
+ if(!SHOT)localStorage.setItem('tide-scene-v5',String(sceneIdx));
+ toast=`Scene ${sceneIdx+1} of 512 — Madame Brine hid ${scene.diffs.length} changes here`;toastT=3;
+ setStatus(`${scene.ch.name}: ${scene.name}. Scene ${sceneIdx+1} of 512, ${scene.diffs.length} changes hidden, mode ${rules().label}. Press B for wager gambits.`);}
 // ---------- audio ----------
 let AC=null;function beep(f,d=0.12,type='sine',g=0.05){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
  const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;
@@ -109,17 +162,17 @@ function drawBG(x,y,w,h,sc,side){
  ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
  const tr=rng(sc.chapter*101+sc.variant*17+3);
  const wash=[ch.sky[0],ch.sky[1],ch.sky[2],ch.accent,ch.far,'#ffffff','#201812'];
- for(let i=0;i<240;i++){const bx=x+tr()*w,by=y+tr()*h;
+ for(let i=0;i<430;i++){const bx=x+tr()*w,by=y+tr()*h;
   ctx.globalAlpha=0.035+tr()*0.055;ctx.fillStyle=wash[Math.floor(tr()*wash.length)];
   ctx.beginPath();ctx.ellipse(bx,by,14+tr()*64,3+tr()*8,(tr()-0.5)*0.55,0,7);ctx.fill();}
  ctx.globalAlpha=1;
- for(let i=0;i<90;i++){const bx=x+tr()*w,by=y+tr()*h,len=22+tr()*58,ang=(tr()-0.5)*0.7;
+ for(let i=0;i<170;i++){const bx=x+tr()*w,by=y+tr()*h,len=22+tr()*72,ang=(tr()-0.5)*0.7;
   ctx.strokeStyle=tr()<0.5?'rgba(255,244,214,0.07)':'rgba(10,24,30,0.07)';
   ctx.lineWidth=2+tr()*4;ctx.beginPath();ctx.moveTo(bx,by);
   ctx.quadraticCurveTo(bx+Math.cos(ang)*len/2,by+Math.sin(ang)*len/2-4,bx+Math.cos(ang)*len,by+Math.sin(ang)*len);ctx.stroke();}
- for(let i=0;i<420;i++){ctx.fillStyle=tr()<0.5?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.05)';
+ for(let i=0;i<950;i++){ctx.fillStyle=tr()<0.5?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.05)';
   ctx.fillRect(x+tr()*w,y+tr()*h,2,2);}
- for(let i=0;i<52;i++){const by=y+tr()*h*0.4,bw2=w*(0.25+tr()*0.75),bx=x+tr()*w*0.5;
+ for(let i=0;i<86;i++){const by=y+tr()*h*0.4,bw2=w*(0.25+tr()*0.75),bx=x+tr()*w*0.5;
   ctx.globalAlpha=0.05+tr()*0.07;ctx.fillStyle=wash[Math.floor(tr()*wash.length)];
   ctx.beginPath();ctx.ellipse(bx+bw2/2,by,bw2/2,2.5+tr()*6,(tr()-0.5)*0.06,0,7);ctx.fill();}
  ctx.globalAlpha=1;
@@ -141,6 +194,15 @@ function drawBG(x,y,w,h,sc,side){
  ctx.fillStyle=halo;ctx.fillRect(sx-90,sy-90,180,180);circ(sx,sy,24,'#fff3d6');circ(sx-8,sy-5,4,'rgba(220,190,150,.6)');circ(sx+9,sy+8,3,'rgba(220,190,150,.5)');
  ctx.fillStyle='rgba(255,255,255,0.55)';
  for(let i=0;i<7;i++){const cx=x+r()*w,cy=y+r()*h*0.22;ell(cx,cy,34+r()*30,10+r()*7,'rgba(255,255,255,0.45)');ell(cx+24,cy+4,24,8,'rgba(255,255,255,0.4)');}
+ // diagonal light shafts and distant birds: air between the layers,
+ // seeded identical in both panels so neither can fake a difference
+ ctx.fillStyle='rgba(255,240,200,0.055)';
+ for(let k=0;k<4;k++){const rx=x+w*(0.08+k*0.26);
+  ctx.beginPath();ctx.moveTo(rx,y);ctx.lineTo(rx+52,y);ctx.lineTo(rx+150,y+h*0.62);ctx.lineTo(rx+58,y+h*0.62);ctx.closePath();ctx.fill();}
+ ctx.strokeStyle='rgba(20,34,44,0.55)';ctx.lineWidth=2.2;
+ for(let k=0;k<6;k++){const bx=x+w*(0.08+r()*0.84),by=y+h*(0.05+r()*0.16),bs=5+r()*6;
+  ctx.beginPath();ctx.moveTo(bx-bs,by);ctx.quadraticCurveTo(bx-bs*0.4,by-bs*0.7,bx,by);
+  ctx.quadraticCurveTo(bx+bs*0.4,by-bs*0.7,bx+bs,by);ctx.stroke();}
  // distant silhouette along the horizon
  ctx.fillStyle=ch.far;ctx.beginPath();ctx.moveTo(x,y+h*HZ);
  for(let i=0;i<=8;i++){const px=x+w*i/8;ctx.lineTo(px,y+h*(0.2+((i*37+sc.chapter*13)%10)/55));ctx.lineTo(px+w/16,y+h*HZ);}
@@ -240,6 +302,72 @@ function drawBG(x,y,w,h,sc,side){
    ell(vx+(r()-0.5)*60,y+h*(0.02+r()*0.05),16+r()*22,7+r()*6,'rgba(255,255,255,0.35)');}
   [0.12,0.3,0.72,0.9].forEach(f=>{for(let k=0;k<3;k++)
    ell(x+w*f+(r()-0.5)*24,gy0-8-k*13,13-k*3,5,'rgba(255,255,255,0.4)');});
+ } else if(sc.chapter===12){ // waterfall grotto: cliff, falling ribbons, pool
+  ctx.fillStyle=shadeAny(ch.far,1.25);
+  ctx.beginPath();ctx.moveTo(x,gy0);ctx.lineTo(x+w*0.08,y+h*0.04);ctx.lineTo(x+w*0.42,y+h*0.04);
+  ctx.lineTo(x+w*0.5,gy0);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(x+w,gy0);ctx.lineTo(x+w*0.92,y+h*0.06);ctx.lineTo(x+w*0.62,y+h*0.06);
+  ctx.lineTo(x+w*0.56,gy0);ctx.closePath();ctx.fill();
+  for(let k=0;k<5;k++){const fx=x+w*(0.44+k*0.03);
+   const fg=ctx.createLinearGradient(0,y+h*0.05,0,gy0);
+   fg.addColorStop(0,'rgba(230,250,255,0.95)');fg.addColorStop(1,'rgba(140,220,240,0.55)');
+   ctx.fillStyle=fg;ctx.beginPath();ctx.moveTo(fx,y+h*0.05);
+   ctx.quadraticCurveTo(fx+8,gy0-h*0.12,fx+3,gy0);ctx.lineTo(fx+13,gy0);
+   ctx.quadraticCurveTo(fx+16,gy0-h*0.12,fx+12,y+h*0.05);ctx.closePath();ctx.fill();}
+  for(let k=0;k<9;k++)ell(x+w*(0.42+r()*0.2),gy0-4-r()*12,13+r()*17,4.5,'rgba(255,255,255,0.55)');
+  ctx.strokeStyle='rgba(255,209,102,0.65)';ctx.lineWidth=5;ctx.beginPath();
+  ctx.arc(x+w*0.5,gy0,w*0.3,Math.PI*1.12,Math.PI*1.88);ctx.stroke();
+  ctx.strokeStyle='rgba(232,106,146,0.5)';ctx.beginPath();
+  ctx.arc(x+w*0.5,gy0,w*0.26,Math.PI*1.12,Math.PI*1.88);ctx.stroke();
+ } else if(sc.chapter===13){ // aurora tundra: ribbons, ice, dark pines
+  for(let band=0;band<3;band++){
+   ctx.fillStyle=['rgba(127,224,168,0.30)','rgba(90,200,220,0.22)','rgba(190,140,255,0.18)'][band];
+   ctx.beginPath();ctx.moveTo(x,y+h*(0.03+band*0.05));
+   for(let i=0;i<=8;i++){const px=x+w*i/8;
+    ctx.quadraticCurveTo(px-w/16,y+h*(0.1+band*0.05+((i*37+band*13)%5)*0.014),px,y+h*(0.05+band*0.05));}
+   for(let i=8;i>=0;i--){const px=x+w*i/8;
+    ctx.quadraticCurveTo(px+w/16,y+h*(0.16+band*0.05+((i*29+band*7)%5)*0.014),px,y+h*(0.11+band*0.05));}
+   ctx.closePath();ctx.fill();}
+  for(let k=0;k<40;k++){ctx.fillStyle='rgba(255,255,255,0.85)';
+   ctx.fillRect(x+r()*w,y+r()*h*0.24,2,2);}
+  [0.05,0.2,0.38,0.6,0.78,0.94].forEach(f=>{const px=x+w*f;
+   tri(px,gy0,52,h*0.27,'#16324a');tri(px,gy0-h*0.12,38,h*0.2,'#1d4258');
+   tri(px,gy0-h*0.21,24,h*0.13,'#eaf4fb');});
+  ctx.fillStyle='rgba(220,240,250,0.75)';
+  for(let k=0;k<7;k++){ctx.beginPath();
+   ctx.moveTo(x+w*(0.04+k*0.14),gy0);ctx.lineTo(x+w*(0.09+k*0.14),gy0-h*0.07);
+   ctx.lineTo(x+w*(0.14+k*0.14),gy0);ctx.closePath();ctx.fill();}
+ } else if(sc.chapter===14){ // jungle temple: stepped stone, columns, vines
+  const tx=x+w*0.5;
+  for(let step=0;step<4;step++){const sw=w*(0.62-step*0.13),sy=gy0-h*0.055*(step+1);
+   ctx.fillStyle=shadeAny('#8a7a5c',1.12-step*0.1);ctx.fillRect(tx-sw/2,sy,sw,h*0.055);
+   ctx.fillStyle='rgba(255,240,205,0.18)';ctx.fillRect(tx-sw/2,sy,sw,3);}
+  ctx.fillStyle=shadeAny('#8a7a5c',0.82);ctx.fillRect(tx-w*0.07,gy0-h*0.34,w*0.14,h*0.12);
+  tri(tx,gy0-h*0.22,w*0.2,h*0.14,'#6b5a42');
+  circ(tx,gy0-h*0.27,9,'#ffd166');
+  [0.1,0.24,0.76,0.9].forEach(f=>{const cx2=x+w*f;
+   ctx.fillStyle=shadeAny('#8a7a5c',1.05);ctx.fillRect(cx2-8,gy0-h*0.24,16,h*0.24);
+   ctx.fillRect(cx2-12,gy0-h*0.27,24,8);
+   ctx.strokeStyle='rgba(47,125,79,0.85)';ctx.lineWidth=3.4;ctx.beginPath();
+   ctx.moveTo(cx2-8,gy0-h*0.24);ctx.quadraticCurveTo(cx2+12,gy0-h*0.14,cx2-6,gy0-4);ctx.stroke();});
+  [0.03,0.97].forEach(f=>{const px=x+w*f;
+   line(px,gy0,px,gy0-h*0.3,'#5a3a26',7);
+   circ(px,gy0-h*0.34,h*0.09,'#3f7d4f');circ(px-24,gy0-h*0.28,h*0.06,'#4a9a5c');
+   circ(px+24,gy0-h*0.29,h*0.06,'#357a52');});
+ } else if(sc.chapter===15){ // crystal cavern: stalactites and glowing crystals
+  for(let k=0;k<11;k++){const cx2=x+w*(0.03+k*0.095),cl=h*(0.1+((k*37)%4)*0.035);
+   ctx.fillStyle=shadeAny(ch.far,1.5);ctx.beginPath();
+   ctx.moveTo(cx2-13,y);ctx.lineTo(cx2+13,y);ctx.lineTo(cx2,y+cl);ctx.closePath();ctx.fill();}
+  [[0.1,0.2,'#e8a8ff'],[0.26,0.13,'#7fd4e8'],[0.5,0.24,'#c49aff'],[0.74,0.15,'#8affd1'],[0.9,0.2,'#e8a8ff']]
+  .forEach(([f,chh,col])=>{const cx2=x+w*f;
+   const cg=ctx.createLinearGradient(cx2,gy0-h*chh,cx2,gy0);
+   cg.addColorStop(0,'#ffffff');cg.addColorStop(0.35,col);cg.addColorStop(1,shadeAny(col,0.55));
+   ctx.fillStyle=cg;ctx.beginPath();
+   ctx.moveTo(cx2,gy0-h*chh);ctx.lineTo(cx2+17,gy0);ctx.lineTo(cx2-17,gy0);ctx.closePath();ctx.fill();
+   ctx.beginPath();ctx.moveTo(cx2+22,gy0-h*chh*0.55);ctx.lineTo(cx2+34,gy0);ctx.lineTo(cx2+10,gy0);ctx.closePath();ctx.fill();
+   circ(cx2,gy0-h*chh,26,'rgba(232,168,255,0.16)');});
+  for(let k=0;k<34;k++){ctx.fillStyle='rgba(255,240,255,0.8)';
+   ctx.fillRect(x+r()*w,y+r()*h*0.3,2,2);}
  } else { // harbor / snow: houses with lit windows and awnings
   for(let k=0;k<26;k++){ctx.fillStyle=r()<0.7?'rgba(255,209,102,0.9)':'rgba(255,255,255,0.35)';
    ctx.fillRect(x+r()*w,y+h*(0.16+r()*0.12),5,7);}
@@ -254,7 +382,15 @@ function drawBG(x,y,w,h,sc,side){
    for(let wy=0;wy<2;wy++)for(let wx=0;wx<2;wx++)ctx.fillRect(bx+bw*(0.16+wx*0.44),by+bh*(0.3+wy*0.34),bw*0.24,bh*0.2);
    for(let sIdx=0;sIdx<5;sIdx++){ctx.fillStyle=sIdx%2?'#f4f1de':ch.accent;
     ctx.beginPath();ctx.moveTo(bx+sIdx*bw/5,by+bh*0.82);ctx.lineTo(bx+(sIdx+1)*bw/5,by+bh*0.82);
-    ctx.lineTo(bx+(sIdx+0.8)*bw/5,by+bh*0.95);ctx.lineTo(bx+(sIdx+0.2)*bw/5,by+bh*0.95);ctx.closePath();ctx.fill();}}
+    ctx.lineTo(bx+(sIdx+0.8)*bw/5,by+bh*0.95);ctx.lineTo(bx+(sIdx+0.2)*bw/5,by+bh*0.95);ctx.closePath();ctx.fill();}
+   // door, chimney with smoke, and painted wall strokes: a house, not a box
+   ctx.fillStyle='rgba(40,26,18,0.85)';ctx.fillRect(bx+bw*0.42,by+bh*0.58,bw*0.17,bh*0.42);
+   circ(bx+bw*0.55,by+bh*0.8,2.2,'#ffd166');
+   ctx.fillStyle=shadeAny(ch.far,0.8);ctx.fillRect(bx+bw*0.72,by-bh*0.3,bw*0.13,bh*0.3);
+   for(let sm=0;sm<3;sm++)ell(bx+bw*0.79+sm*5,by-bh*0.36-sm*9,6+sm*3,3.6+sm*1.4,'rgba(255,255,255,0.4)');
+   ctx.strokeStyle='rgba(20,30,40,0.20)';ctx.lineWidth=1.6;
+   for(let wl=0;wl<4;wl++){ctx.beginPath();ctx.moveTo(bx+4,by+bh*(0.18+wl*0.2));
+    ctx.lineTo(bx+bw-4,by+bh*(0.16+wl*0.2));ctx.stroke();}}
   if(sc.chapter===0){ // harbor lighthouse + masts
    const lx=x+w*0.93;ctx.fillStyle='#f4f1de';ctx.fillRect(lx-9,y+h*0.08,18,h*0.26);
    ctx.fillStyle='#e4572e';ctx.fillRect(lx-9,y+h*0.15,18,h*0.06);ctx.fillRect(lx-9,y+h*0.26,18,h*0.06);
@@ -266,6 +402,15 @@ function drawBG(x,y,w,h,sc,side){
     tri(px,gy0,44,h*0.24,'#2f6d4f');tri(px,gy0-h*0.1,34,h*0.19,'#3a8560');
     tri(px,gy0-h*0.18,22,h*0.13,'#fdfdff');});}
  }
+ // midground silhouettes between landmark and props — bushes, rocks,
+ // fence posts and reeds at varied heights, seeded identical in both
+ // panels, so the horizon is a place and not a cut-out skyline
+ for(let k=0;k<15;k++){const mx=x+w*(k/14)+(r()-0.5)*18,mh=h*(0.035+r()*0.05);
+  ctx.fillStyle=shadeAny(ch.far,1.05+r()*0.4);ctx.globalAlpha=0.75;
+  if(k%3===0){ctx.beginPath();ctx.ellipse(mx,gy0+3,20+r()*22,mh,0,Math.PI,0);ctx.fill();}
+  else if(k%3===1){ctx.fillRect(mx-3,gy0-mh,6,mh+4);circ(mx,gy0-mh-3,5,ch.accent);}
+  else{ctx.beginPath();ctx.moveTo(mx-16,gy0+4);ctx.lineTo(mx,gy0-mh);ctx.lineTo(mx+16,gy0+4);ctx.closePath();ctx.fill();}}
+ ctx.globalAlpha=1;
  // terraced terrain: four wavy bands, one under each prop row, with a
  // worn path winding down — ground the props actually stand on
  const gy=gy0;const gg=ctx.createLinearGradient(0,gy,0,y+h);
@@ -289,18 +434,18 @@ function drawBG(x,y,w,h,sc,side){
   ell(x+w*(0.5+Math.sin(pf*4.2+sc.variant)*0.09),gy+h*(0.04+pf*0.52),26+pf*74,7+pf*9,'rgba(255,240,205,0.10)');}
  // scattered ground detail between the props: stones, tufts, blooms —
  // seeded identical in both panels, filling the empty terrain
- for(let i=0;i<130;i++){const gx=x+r()*w,gyy=gy+r()*h*0.56,sz=2+r()*5;
+ for(let i=0;i<260;i++){const gx=x+r()*w,gyy=gy+r()*h*0.56,sz=2+r()*5;
   if(r()<0.45){ctx.fillStyle='rgba(255,246,220,0.20)';
    ctx.beginPath();ctx.ellipse(gx,gyy,sz*1.6,sz*0.55,0,0,7);ctx.fill();}
   else if(r()<0.75){ctx.strokeStyle='rgba(24,40,24,0.35)';ctx.lineWidth=1.8;
    ctx.beginPath();ctx.moveTo(gx,gyy);ctx.lineTo(gx-3,gyy-sz*1.7);
    ctx.moveTo(gx,gyy);ctx.lineTo(gx+3,gyy-sz*1.9);ctx.stroke();}
   else if(r()<0.5){ctx.globalAlpha=0.5;circ(gx,gyy,1.8,ch.accent);ctx.globalAlpha=1;}}
- for(let i=0;i<64;i++){const gx=x+r()*w,gyy=gy+r()*h*0.56,len=18+r()*54;
+ for(let i=0;i<170;i++){const gx=x+r()*w,gyy=gy+r()*h*0.56,len=18+r()*72;
   ctx.strokeStyle=r()<0.55?'rgba(255,240,205,0.10)':'rgba(20,14,8,0.12)';
   ctx.lineWidth=2+r()*4;ctx.beginPath();ctx.moveTo(gx,gyy);
   ctx.lineTo(gx+(gx-(x+w/2))*0.12+len,gyy+3+r()*5);ctx.stroke();}
- for(let i=0;i<10;i++){const px=x+r()*w,py=gy+h*(0.06+r()*0.44);
+ for(let i=0;i<26;i++){const px=x+r()*w,py=gy+h*(0.06+r()*0.44);
   ell(px,py,16+r()*38,3+r()*5,'rgba(255,244,214,0.16)');}
  // water strip at bottom with wave crests (the tide)
  const wy=y+h*0.93;ctx.fillStyle=ch.water;ctx.globalAlpha=0.9;ctx.fillRect(x,wy,w,h*0.07);ctx.globalAlpha=1;
@@ -324,7 +469,7 @@ function drawProp(o,x,y,s){
  const c=o.c,c2=o.c2,dark='rgba(30,25,20,0.85)';
  ell(x+7*s,y+27*s,30*s,6.5*s,'rgba(12,10,16,0.20)');
  ell(x+3*s,y+26*s,24*s,5*s,'rgba(12,10,16,0.24)');
- ctx.save();ctx.translate(x,y);if(o.flip)ctx.scale(-1,1);ctx.scale(s,s);ctx.lineWidth=2.4;ctx.strokeStyle=dark;
+ ctx.save();ctx.translate(x,y);ctx.rotate(o.rot||0);if(o.flip)ctx.scale(-1,1);ctx.scale(s,s);ctx.lineWidth=2.4;ctx.strokeStyle=dark;
  ctx.shadowColor='rgba(20,16,10,0.28)';ctx.shadowBlur=5;ctx.shadowOffsetY=3;
  let fi=0;
  const F=(col)=>{fi++;
@@ -334,7 +479,7 @@ function drawProp(o,x,y,s){
   ctx.fillStyle=g;ctx.fill();
   ctx.save();ctx.clip();
   const hr=rng(o.seed*7+fi*131);
-  for(let i=0;i<16;i++){const hx=-38+hr()*76,hy=-40+hr()*76,len=10+hr()*24;
+  for(let i=0;i<30;i++){const hx=-38+hr()*76,hy=-40+hr()*76,len=10+hr()*30;
    ctx.strokeStyle=hr()<0.55?'rgba(255,246,220,0.13)':'rgba(24,16,10,0.13)';
    ctx.lineWidth=1.6+hr()*3;ctx.beginPath();ctx.moveTo(hx,hy);
    ctx.quadraticCurveTo(hx+len/2,hy-3+hr()*6,hx+len,hy+(hr()-0.5)*8);ctx.stroke();}
@@ -456,6 +601,25 @@ function drawProp(o,x,y,s){
   ctx.strokeStyle='#8a5a3b';ctx.lineWidth=4;ctx.beginPath();
   ctx.arc(0,-8,28,0.4,Math.PI-0.4);ctx.stroke();
   line(0,18,0,26,'#8a5a3b',5);rr(-16,26,32,6,3);F('#8a5a3b');break;
+ case 'kite':ctx.beginPath();ctx.moveTo(0,-42);ctx.lineTo(24,-12);ctx.lineTo(0,20);ctx.lineTo(-24,-12);ctx.closePath();F(c);
+  ctx.beginPath();ctx.moveTo(0,-42);ctx.lineTo(24,-12);ctx.lineTo(0,-12);ctx.closePath();F(c2);
+  line(0,-42,0,20,dark,2);line(-24,-12,24,-12,dark,2);
+  ctx.strokeStyle=dark;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,20);
+  ctx.quadraticCurveTo(10,30,-2,38);ctx.stroke();
+  tri(-6,28,12,9,c2);tri(4,36,12,9,c);break;
+ case 'camera':rr(-30,-16,60,40,6);F(c);rr(-12,-27,24,12,4);F(shade(c.startsWith('#')?c:'#3a4a5c',0.8));
+  circ(0,4,15,'#22303c');circ(0,4,10,'#7fd4e8');circ(-4,0,3.6,'rgba(255,255,255,.9)');
+  circ(20,-8,4,'#ffd166');rr(-30,-16,60,8,4);F(c2);break;
+ case 'teapot':ell(0,8,26,19,c);ell(0,-12,13,6,shade(c.startsWith('#')?c:'#e4572e',1.15));
+  circ(0,-19,4.6,c2);
+  ctx.beginPath();ctx.moveTo(22,-2);ctx.quadraticCurveTo(40,-14,42,-26);ctx.lineTo(30,-24);
+  ctx.quadraticCurveTo(28,-12,20,4);ctx.closePath();F(c);
+  ctx.strokeStyle=c;ctx.lineWidth=6;ctx.beginPath();ctx.arc(-27,4,11,Math.PI*0.5,Math.PI*1.55);ctx.stroke();
+  circ(-8,6,5,c2);circ(7,13,4,c2);break;
+ case 'guitar':ell(-8,12,20,16,c);ell(4,-2,15,12,c);circ(0,4,7,'#3a2a1c');
+  ctx.save();ctx.translate(10,-8);ctx.rotate(-0.7);rr(-4,-38,8,36,3);F('#8a5a3b');
+  rr(-6,-48,12,12,3);F(c2);ctx.restore();
+  line(-14,20,16,-20,'rgba(255,248,231,0.8)',1.8);break;
  default:circ(0,0,22,c);circ(-7,-7,7,c2);
  }
  // impasto: one soft top-light stroke over every prop, same both panels
@@ -493,17 +657,35 @@ function paintPanel(p,side){
   else mounds.push({o,x:o.x,y:o.y,k:side===1&&d&&d.kind==='resized'?1.28:1});
   if(side===1&&d&&d.kind==='added')mounds.push({o,x:o.x+d.dx,y:o.y+d.dy,k:0.85});});
  mounds.forEach(({o,x,y,k})=>{const px=clampX(p,x,o),sy=p.y+y*p.h+27*o.s*k;
-  const pw=(86+(o.seed%52))*o.s*k;
-  ell(px+4,sy+5,pw/2,7*k,'rgba(10,16,12,0.22)');
+  // each prop stands on its own worn patch of ground — an irregular
+  // seeded blob, a stone slab, planks or a grass tuft ring — never a
+  // row of identical pads; the patch follows the prop through every
+  // difference kind, so it cannot leak an answer
+  const pw=(74+(o.seed%64))*o.s*k,mr=rng(o.seed*3+7),kind=o.seed%4;
+  ell(px+6,sy+6,pw/2,7*k,'rgba(10,16,12,0.22)');
   const mg=ctx.createRadialGradient(px,sy-3,4,px,sy,pw/2);
-  mg.addColorStop(0,shade(scene.ch.ground,1.3));mg.addColorStop(1,shade(scene.ch.ground,0.82));
-  ctx.fillStyle=mg;ctx.beginPath();ctx.ellipse(px,sy,pw/2,8.5*k,0,0,7);ctx.fill();
+  mg.addColorStop(0,shade(scene.ch.ground,1.34));mg.addColorStop(1,shade(scene.ch.ground,0.78));
+  ctx.fillStyle=mg;ctx.beginPath();
+  for(let i=0;i<=9;i++){const a=i/9*Math.PI*2,rad=0.78+mr()*0.34;
+   const vx=px+Math.cos(a)*pw/2*rad,vy=sy+Math.sin(a)*8.5*k*rad;
+   i?ctx.lineTo(vx,vy):ctx.moveTo(vx,vy);}
+  ctx.closePath();ctx.fill();
+  if(kind===1){ctx.strokeStyle='rgba(30,22,14,0.35)';ctx.lineWidth=2;
+   for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(px+i*pw/6,sy-6*k);
+    ctx.lineTo(px+i*pw/6+4,sy+6*k);ctx.stroke();}}
+  else if(kind===2){ctx.strokeStyle='rgba(24,44,24,0.55)';ctx.lineWidth=2;
+   for(let i=0;i<9;i++){const gx=px+(mr()-0.5)*pw*0.9;
+    ctx.beginPath();ctx.moveTo(gx,sy+3);ctx.lineTo(gx-3,sy-6-mr()*6);
+    ctx.moveTo(gx,sy+3);ctx.lineTo(gx+3,sy-7-mr()*6);ctx.stroke();}}
+  else if(kind===3){for(let i=0;i<6;i++)
+   ell(px+(mr()-0.5)*pw*0.8,sy+(mr()-0.5)*7,4+mr()*6,2.4,'rgba(255,246,220,0.28)');}
   ctx.strokeStyle='rgba(255,246,220,0.30)';ctx.lineWidth=2;ctx.beginPath();
   ctx.ellipse(px,sy-1,pw/2-3,7*k,0,Math.PI*1.08,Math.PI*1.92);ctx.stroke();});
  // signs last: a sign board covered by the prop in front of it made
  // its text difference unreadable even when ringed as found
  const drawOrder=scene.objs.map((o,i)=>i).sort((a,b)=>
-  (scene.objs[a].type==='sign'?1:0)-(scene.objs[b].type==='sign'?1:0));
+  (scene.objs[a].y+(scene.objs[a].type==='sign'?0.16:0))-
+  (scene.objs[b].y+(scene.objs[b].type==='sign'?0.16:0)));
  drawOrder.forEach(i=>{const o=scene.objs[i];
   const d=diffByObj[i];let oo=o,dx=0,dy=0,skip=false,extra=false;
   if(side===1&&d){
@@ -585,13 +767,16 @@ function drawPanel(p,side){
    px===0?ctx.moveTo(p.x+px,py):ctx.lineTo(p.x+px,py);}ctx.stroke();}
  // found markers on BOTH panels
  scene.diffs.forEach((d,i)=>{if(!d.found)return;
+  // fading mode: a proven marker whispers away after four seconds
+  if(rules().fadeMarkers&&d.foundAt)
+   ctx.globalAlpha=Math.max(0.22,1-Math.max(0,(performance.now()-d.foundAt)/1000-4)*0.35);
   const o=scene.objs[d.oi],dp=diffPos(d,side);
   const mx=clampX(p,dp.x,o),my=p.y+dp.y*p.h;
   // ring fits the prop and badges sit outside it: a fixed 40px ring
   // with badges on the diagonal covered the sign text it was proving
   // a fresh find pops: the ring lands oversized and settles in ~0.4s
   const pop=d.foundAt?1+0.4*Math.exp(-(performance.now()-d.foundAt)/160):1;
-  const mr=Math.max(24,Math.min(38,44*Math.max(o.s*0.92,o.type==='sign'?0.66:0)))*pop; // 15 finds must not bury the picture
+  const mr=Math.max(22,Math.min(36,44*Math.max(o.s*0.92,o.type==='sign'?0.66:0)))*pop; // 18 finds must not bury the picture
   if(o.type==='sign'){ // a ring across a sign board covers the very
    // text it proves: outline the board instead, badges at its corners
    const ss=Math.max(o.s*0.92,0.66),bw2=104*ss,bh2=44*ss,by2=my-43*ss;
@@ -600,12 +785,13 @@ function drawPanel(p,side){
    circ(Math.min(p.x+p.w-12,mx+bw2/2+4),by2-2,11,'#2e9a5b');
    txt('✓',Math.min(p.x+p.w-12,mx+bw2/2+4),by2-1,13,'#fff');
    circ(Math.max(p.x+12,mx-bw2/2-4),by2-2,10,'#0a2e3a');
-   txt(String(i+1),Math.max(p.x+12,mx-bw2/2-4),by2-1,11,'#ffd166');return;}
+   txt(String(i+1),Math.max(p.x+12,mx-bw2/2-4),by2-1,11,'#ffd166');ctx.globalAlpha=1;return;}
   ctx.strokeStyle='rgba(255,209,102,0.35)';ctx.lineWidth=10;ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.stroke();
   ctx.strokeStyle='#ffd166';ctx.lineWidth=4.5;ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.stroke();
   const bx2=Math.min(p.x+p.w-13,mx+mr+8),bx1=Math.max(p.x+12,mx-mr-8);
   circ(bx2,my-mr*0.66,11,'#2e9a5b');txt('✓',bx2,my-mr*0.66+1,13,'#fff');
-  circ(bx1,my-mr*0.66,10,'#0a2e3a');txt(String(i+1),bx1,my-mr*0.66+1,11,'#ffd166');});
+  circ(bx1,my-mr*0.66,10,'#0a2e3a');txt(String(i+1),bx1,my-mr*0.66+1,11,'#ffd166');
+  ctx.globalAlpha=1;});
  // after the tide takes a scene, the unproven changes are ringed in
  // red behind the card: the player learns what was missed, honestly
  if(mode!=='zen'&&timeLeft<=0&&!won&&!SHOT)scene.diffs.forEach(d=>{if(d.found)return;
@@ -624,6 +810,48 @@ function drawPanel(p,side){
   txt('🧭 HINT −10s',lx,ly+14,14,'#ffd9d9');}
  ctx.restore();
 }
+// Madame Brine herself, painted: wave-crest hat, teal coat, lantern.
+// She watches from the tide bar and the case card, and her mood turns
+// with the hunt — smug while changes hide, furious when proven.
+function drawWarden(x,y,s,mood=0){
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ ctx.beginPath();ctx.arc(0,0,26,0,7);ctx.clip();
+ const bg=ctx.createRadialGradient(-8,-12,4,0,0,30);
+ bg.addColorStop(0,'#2e7f86');bg.addColorStop(1,'#0a3542');
+ ctx.fillStyle=bg;ctx.fillRect(-26,-26,52,52);
+ // coat and scarf
+ ctx.fillStyle='#14505e';ctx.beginPath();ctx.moveTo(-20,26);ctx.quadraticCurveTo(-14,4,0,2);
+ ctx.quadraticCurveTo(14,4,20,26);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#e4572e';ctx.beginPath();ctx.moveTo(-9,4);ctx.lineTo(9,4);ctx.lineTo(4,16);
+ ctx.lineTo(-5,15);ctx.closePath();ctx.fill();
+ // face and hair
+ circ(0,-6,12.5,'#f2c9a0');
+ ctx.fillStyle='#274b5c';ctx.beginPath();ctx.arc(-11,-2,6.5,0,7);ctx.fill();
+ ctx.beginPath();ctx.arc(11,-2,6.5,0,7);ctx.fill();
+ ctx.beginPath();ctx.arc(0,-13,12,Math.PI,0);ctx.fill();
+ // wave-crest hat with a gold bell
+ ctx.fillStyle='#0e6b7a';ctx.beginPath();ctx.moveTo(-17,-15);
+ ctx.quadraticCurveTo(-8,-30,2,-24);ctx.quadraticCurveTo(10,-32,17,-18);
+ ctx.quadraticCurveTo(8,-13,0,-15);ctx.quadraticCurveTo(-9,-12,-17,-15);ctx.closePath();ctx.fill();
+ circ(15,-19,3.4,'#ffd166');circ(-14,-17,2.6,'#ffd166');
+ // eyes, brows, mouth by mood: 0 smug, 1 angry, 2 beaten
+ circ(-4.6,-7,1.7,'#1d2a24');circ(4.6,-7,1.7,'#1d2a24');
+ ctx.strokeStyle='#1d2a24';ctx.lineWidth=1.7;ctx.beginPath();
+ if(mood===1){ctx.moveTo(-7.5,-12);ctx.lineTo(-2,-10);ctx.moveTo(7.5,-12);ctx.lineTo(2,-10);}
+ else{ctx.moveTo(-7.5,-10.5);ctx.quadraticCurveTo(-4.6,-12,-2,-10.5);
+  ctx.moveTo(7.5,-10.5);ctx.quadraticCurveTo(4.6,-12,2,-10.5);}
+ ctx.stroke();
+ ctx.lineWidth=2;ctx.beginPath();
+ if(mood===2)ctx.arc(0,3.4,4.4,Math.PI*1.15,Math.PI*1.85);
+ else if(mood===1){ctx.moveTo(-4,1.6);ctx.lineTo(4,1.6);}
+ else ctx.arc(0,-1.4,4.6,Math.PI*0.18,Math.PI*0.82);
+ ctx.stroke();
+ circ(-8.6,-2.4,2.6,'rgba(232,106,146,0.55)');circ(8.6,-2.4,2.6,'rgba(232,106,146,0.55)');
+ // her lantern, low right
+ line(15,8,15,13,'#3a2a1c',2);rr(10,13,10,12,3);ctx.fillStyle='#ffd166';ctx.fill();
+ ctx.strokeStyle='#3a2a1c';ctx.lineWidth=1.6;ctx.stroke();
+ ctx.restore();
+ ctx.strokeStyle='#ffd166';ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(x,y,26*s,0,7);ctx.stroke();}
 function fmtTime(s){s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
 function draw(){
  ctx.setTransform(DPR,0,0,DPR,0,0);
@@ -633,9 +861,9 @@ function draw(){
  ctx.fillStyle=g;ctx.fillRect(-12,0,W+24,H);
  // header
  txt('THE TIDE DID IT',26,30,30,'#ffe9a8','left',800);
- txt('one wave later · spot what the tide changed',28,58,15,'#9fd4d8','left',600,'Georgia,serif');
+ txt('one wave later · Madame Brine did it',86,58,15,'#9fd4d8','left',600,'Georgia,serif');
  txt(`Chapter ${scene.chapter+1} · ${scene.ch.name}`,640,28,21,'#ffffff');
- txt(`${scene.name} · Scene ${sceneIdx+1} of 384 · ${scene.diffs.length} diffs · ${mode==='zen'?'zen, no clock':fmtTime(sceneTime)+' clock'} · ${rules().label}`,640,54,15,'#9fd4d8');
+ txt(`${scene.name} · Scene ${sceneIdx+1} of 512 · ${scene.diffs.length} diffs · ${mode==='zen'?'zen, no clock':fmtTime(sceneTime)+' clock'} · ${rules().label}`,640,54,15,'#9fd4d8');
  const left=scene.diffs.length-foundCount();
  txt(`${left} STILL HIDDEN`,1032,30,26,left?'#ffd166':'#7fe0a8','right',800);
  txt(`${foundCount()} of ${scene.diffs.length} found`,1032,58,15,'#cfe8ea','right');
@@ -646,10 +874,12 @@ function draw(){
  const frac=Math.max(0,timeLeft/sceneTime);
  rr(26,76,1228*frac,26,13);const tg=ctx.createLinearGradient(26,0,1254,0);
  tg.addColorStop(0,'#2e9a8c');tg.addColorStop(1,frac<0.25?'#e4572e':'#3a9ac4');ctx.fillStyle=tg;ctx.fill();
- txt(mode==='zen'?`🌊 ZEN — no tide clock, no costs · ${left} changes still hide here`
-  :rules().strikes?`🌊 ${rules().label} ${fmtTime(timeLeft)} · ${rules().strikes-wrong} strikes left · compass hint −${hintCost()}s`
-  :rules().endless?`🌊 ENDLESS TIDE ${fmtTime(timeLeft)} · chain ${chainScenes} cases · ${chainScore.toLocaleString()} pts · wrong −${wrongCost()}s`
-  :`🌊 TIDE CLOCK ${fmtTime(timeLeft)} · ${rules().label} · wrong click −${wrongCost()}s · compass hint −${hintCost()}s${wrong?` · ${wrong} wrong so far`:''}`,640,90,16,'#ffffff');
+ const gambitTxt=activeGambit?` · 🎲 GAMBIT ${activeGambit.name} ×${activeGambit.mult} (stake ${activeGambit.stake}s paid)`:' · 🎲 B: wager a gambit';
+ txt(mode==='zen'?`🌊 ZEN — no tide clock, no costs · Madame Brine waits · ${left} changes still hide here${gambitTxt}`
+  :rules().strikes?`🌊 ${rules().label} ${fmtTime(timeLeft)} · ${rules().strikes-wrong} strikes left · compass hint −${hintCost()}s${gambitTxt}`
+  :rules().endless?`🌊 ENDLESS TIDE ${fmtTime(timeLeft)} · chain ${chainScenes} cases · ${chainScore.toLocaleString()} pts · wrong −${wrongCost()}s${gambitTxt}`
+  :`🌊 TIDE CLOCK ${fmtTime(timeLeft)} · ${rules().label} · wrong −${wrongCost()}s · hint −${hintCost()}s · Madame Brine steals 5s in ${Math.ceil(wardenTimer)}s${wrong?` · ${wrong} wrong`:''}${gambitTxt}`,668,90,15,'#ffffff');
+ drawWarden(48,89,1.0,won?2:wrong>=2?1:0);
  PANELS.forEach((p,i)=>drawPanel(p,i));
  if(rules().fog&&!SHOT){ // lantern: darkness with one lit circle at the
   // same relative spot in both pictures, so comparing stays fair
@@ -671,6 +901,13 @@ function draw(){
    ctx.fillStyle=`rgba(6,34,43,${0.94*veil})`;ctx.fillRect(pn.x,pn.y,pn.w,pn.h);
    if(veil>0.6)txt('🌊 MEMORY — the second picture is under water',pn.x+pn.w/2,pn.y+pn.h/2,19,'#ffe9a8');
    ctx.restore();}}
+ if(rules().veil&&!SHOT&&!won){ // veil: both pictures sink in turns
+  const ph=(performance.now()/1000)%9;
+  const veil=ph<5.4?0:ph<6.1?(ph-5.4)/0.7:ph<8.3?1:1-(ph-8.3)/0.7;
+  if(veil>0.02)PANELS.forEach(pn=>{ctx.save();rr(pn.x,pn.y,pn.w,pn.h,10);ctx.clip();
+   ctx.fillStyle=`rgba(6,34,43,${0.94*veil})`;ctx.fillRect(pn.x,pn.y,pn.w,pn.h);
+   if(veil>0.6)txt('🌊 THE VEIL — study, then remember',pn.x+pn.w/2,pn.y+pn.h/2,19,'#ffe9a8');
+   ctx.restore();});}
  // splashes
  splashes.forEach(s=>{ctx.strokeStyle=`rgba(${s.c||'160,220,255'},${s.a})`;ctx.lineWidth=3;
   ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.stroke();});
@@ -685,12 +922,12 @@ function draw(){
  txt('EVIDENCE',26,592,14,'#ffd166','left',800);
  if(found.length){ // past ten finds the log wraps to two rows: one row
   // of 15 chips ran off the right edge in Snow Village
-  const rows=found.length>10?[found.slice(0,8),found.slice(8)]:[found];
-  rows.forEach((row,ri)=>{let fs=rows.length>1?12:14;
+  const rows=found.length>7?[found.slice(0,7),found.slice(7,13),found.slice(13)]:[found];
+  rows.forEach((row,ri)=>{let fs=rows.length>1?11.5:14;
    const widths=()=>row.map(d=>{ctx.font=`600 ${fs}px Georgia,serif`;
     return ctx.measureText('✓ '+d.label).width+16;});
    while(widths().reduce((a,b)=>a+b+6,112)>1254&&fs>9)fs-=0.5;
-   let bx=112;const by=rows.length>1?572+ri*24:578,bh=rows.length>1?22:28;
+   let bx=112;const by=rows.length>2?566+ri*17:rows.length>1?572+ri*24:578,bh=rows.length>2?16:rows.length>1?22:28;
    row.forEach((d,i)=>{const wdt=widths()[i];
     rr(bx,by,wdt,bh,bh/2);ctx.fillStyle='rgba(46,154,92,0.25)';ctx.fill();
     ctx.strokeStyle='rgba(127,224,168,0.6)';ctx.lineWidth=1.4;ctx.stroke();
@@ -699,30 +936,56 @@ function draw(){
  // chapter strip: all twelve chapters, each opening at its first
  // unproven scene; the count under the name is real progress
  CHAPTERS.forEach((ch,i)=>{
-  const bx=26+i*65,bw=60,active=i===scene.chapter;
-  rr(bx,618,bw,44,9);ctx.fillStyle=active?'#ffd166':'rgba(255,255,255,0.09)';ctx.fill();
+  const bx=26+i*49,bw=45,active=i===scene.chapter;
+  rr(bx,618,bw,44,8);ctx.fillStyle=active?'#ffd166':'rgba(255,255,255,0.09)';ctx.fill();
   if(active){ctx.strokeStyle='#fff3d6';ctx.lineWidth=2;ctx.stroke();}
   const done=Array.from({length:PER_CHAPTER},(_,v)=>v).filter(v=>cleared.has(i*PER_CHAPTER+v)).length;
-  txt(`${i+1} ${ch.short}`,bx+bw/2,633,10.5,active?'#06222b':'#e8f4f4');
-  txt(done===PER_CHAPTER?'✓ 32/32':done?`${done}/32 proven`:`32 · ${PER_CHAPTER*chapterDiffs(i)}`,bx+bw/2,651,10,active?'#5a4a1a':'#9fd4d8');});
+  txt(`${i+1}`,bx+bw/2,631,12,active?'#06222b':'#ffe9a8','center',800);
+  txt(ch.short,bx+bw/2,644,8.6,active?'#06222b':'#e8f4f4');
+  txt(done===PER_CHAPTER?'✓32':done?`${done}/32`:`${PER_CHAPTER*chapterDiffs(i)}`,bx+bw/2,655,8.6,active?'#5a4a1a':'#9fd4d8');});
  // buttons right
- const btns=[['MODE: '+rules().label+' [G]',812,132],['🗺 ATLAS [A]',950,80],
-  ['🧭 HINT ×'+hints+(hintCost()?' −10s':''),1036,116],['🔍 LOUPE '+(loupe?'ON':'[L]'),1158,96]];
+ const btns=[['MODE '+rules().label,816,104],['🗺 ATLAS',924,72],
+  ['🎲 GAMBIT',1000,78],['🧭 HINT ×'+hints,1082,82],['🔍 LOUPE',1168,86]];
  btns.forEach(([label,bx,bw])=>{rr(bx,618,bw,44,10);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fill();
   ctx.strokeStyle='rgba(255,209,102,0.7)';ctx.lineWidth=1.6;ctx.stroke();txt(label,bx+bw/2,641,12,'#ffe9a8');});
- txt(`384 scenes · 12 chapters · 4,800 fair differences · 9 modes [G] · click either picture · arrows + Enter · Tab picture · A atlas · ? help · P pause · M sound ${muted?'off':'on'}`,640,690,14,'#7fb5ba');
+ txt(`512 scenes · 16 chapters · 7,872 fair differences · 16 modes [G] · 24 gambits [B] · click either picture · A atlas · ? help · P pause · M sound ${muted?'off':'on'}`,640,690,14,'#7fb5ba');
  if(toastT>0&&toast){ctx.font='700 16px Georgia,serif';
   const tw=Math.min(760,ctx.measureText(toast).width+44);
   rr(640-tw/2,532,tw,32,16);ctx.fillStyle='rgba(6,34,43,0.92)';ctx.fill();
   ctx.strokeStyle='#ffd166';ctx.lineWidth=1.6;ctx.stroke();txt(toast,640,549,16,'#ffe9a8');}
+ if(gambitOpen)drawGambits();
  if(atlasOpen)drawAtlas();
  if(loupe&&!atlasOpen&&!rules().noTools)drawLoupe();
  if(helpOpen)drawHelp();
  if(paused)overlay('PAUSED','The tide waits for no one — except now.','Press P to resume');
  if(won&&!atlasOpen&&!helpOpen)drawWin();
  if(playing&&mode!=='zen'&&timeLeft<=0&&!won&&!atlasOpen&&!helpOpen)
-  overlay('THE TIDE TOOK IT',`${foundCount()} of ${scene.diffs.length} proven — the missed changes are ringed in red`,'Press R or Enter to retry this scene',0.55);
+  overlay('MADAME BRINE WINS',`${foundCount()} of ${scene.diffs.length} proven — the missed changes are ringed in red`,'Press R or Enter to retry this scene',0.55);
 }
+function gambitCard(i){return{x:56+(i%4)*298,y:128+Math.floor(i/4)*84,w:286,h:74};}
+function drawGambits(){
+ ctx.fillStyle='rgba(4,24,32,0.96)';ctx.fillRect(0,0,W,H);
+ txt('🎲 WAGER GAMBITS — STAKE THE TIDE CLOCK',26,36,27,'#ffe9a8','left',800);
+ drawWarden(1216,44,1.15,0);
+ txt('Madame Brine: “Stake seconds now. Hold the condition when the case is proven and I multiply your score. Fail, and the seconds are mine.”',26,66,15,'#cfe8ea','left',600);
+ txt(activeGambit?`Active: ${activeGambit.name} ×${activeGambit.mult} — ${activeGambit.desc}. One gambit a scene. B or Esc to return.`
+  :`Clock ${fmtTime(timeLeft)} · click a gambit to stake its seconds at once · B or Esc to return`,26,94,15,'#ffd166','left',700);
+ GAMBITS.forEach((g,i)=>{const c=gambitCard(i),active=activeGambit===g;
+  const afford=mode==='zen'||timeLeft>g.stake+10;
+  rr(c.x,c.y,c.w,c.h,12);
+  ctx.fillStyle=active?'rgba(46,154,92,0.5)':afford?'rgba(255,255,255,0.09)':'rgba(255,255,255,0.04)';ctx.fill();
+  ctx.strokeStyle=active?'#7fe0a8':'rgba(255,209,102,0.6)';ctx.lineWidth=active?2.6:1.5;ctx.stroke();
+  txt(`${i+1}. ${g.name}`,c.x+14,c.y+19,15.5,afford?'#ffe9a8':'#7fb5ba','left',800);
+  txt(g.desc,c.x+14,c.y+43,13.5,'#cfe8ea','left',600);
+  txt(`stake ${g.stake}s → score ×${g.mult}`,c.x+c.w-14,c.y+62,14,'#7fe0a8','right',800);});
+ txt('The stake leaves the tide clock the moment you wager. The multiplier pays only on a proven case.',640,668,14,'#9fd4d8');}
+function takeGambit(i){
+ const g=GAMBITS[i];if(!g||activeGambit||won)return;
+ if(mode!=='zen'&&timeLeft<=g.stake+10){toast='Not enough tide-clock to stake that gambit';toastT=2.4;return;}
+ if(mode!=='zen')timeLeft-=g.stake;
+ activeGambit=g;gambitOpen=false;sfx.hint();
+ toast=`🎲 Gambit taken: ${g.name} — stake ${g.stake}s, score ×${g.mult} if you ${g.desc}`;toastT=3.4;
+ setStatus(`Gambit ${g.name} taken. Stake ${g.stake} seconds paid, score times ${g.mult} if you ${g.desc}.`);}
 function drawLoupe(){
  // keyboard players get the loupe on their aim, mouse players on the cursor
  const side=aimVisible?aim.panel:(mouse.x<640?0:1),p=PANELS[side];
@@ -754,18 +1017,21 @@ function drawWin(){
  for(let i=0;i<46;i++){circ(bx+24+wr()*(bw-48),by+20+wr()*(bh-40),1.6+wr()*2.6,
   wr()<0.6?'rgba(255,209,102,0.5)':'rgba(159,212,216,0.45)');}
  txt('CASE PROVEN 🌊',640,by+52,42,'#ffe9a8','center',800);
+ drawWarden(bx+bw-72,by+62,1.35,2);
+ txt('Madame Brine concedes… this time.',bx+bw-72,by+108,12,'#9fd4d8');
  const stars=wrong===0&&hintsUsed===0?3:wrong<=2&&hintsUsed<=1?2:1;
  txt('★'.repeat(stars)+'☆'.repeat(3-stars),640,by+98,34,'#ffd166');
- txt(`${scene.ch.name} — ${scene.name} · scene ${sceneIdx+1} of 384 · ${rules().label}`,640,by+132,17,'#cfe8ea');
- const rows=[[`All ${scene.diffs.length} changes proven`,(score-timeBonus).toLocaleString()],
+ txt(`${scene.ch.name} — ${scene.name} · scene ${sceneIdx+1} of 512 · ${rules().label}`,640,by+132,17,'#cfe8ea');
+ const rows=[[`All ${scene.diffs.length} changes proven`,(score-timeBonus-gambitBonus).toLocaleString()],
   [mode==='zen'?'No tide clock in zen':'Time bonus · '+fmtTime(timeLeft)+' to spare',mode==='zen'?'—':'+'+timeBonus.toLocaleString()],
-  [`Wrong clicks ${wrong} · compass hints used ${hintsUsed}`,stars===3?'flawless':''],
+  [activeGambit?`🎲 Gambit ${activeGambit.name} ×${activeGambit.mult} — ${gambitWon?'condition held':'condition lost, stake kept by Brine'}`:`Wrong clicks ${wrong} · compass hints used ${hintsUsed}`,
+   activeGambit?(gambitWon?'+'+gambitBonus.toLocaleString():'+0'):(stars===3?'flawless':'')],
   ['Scene score',score.toLocaleString()]];
  rows.forEach(([a,b],i)=>{const ry=by+172+i*34;
   txt(a,bx+90,ry,17,'#e8f4f4','left',600);txt(b,bx+bw-90,ry,17,i===3?'#ffd166':'#cfe8ea','right',800);
   if(i<3)line(bx+90,ry+17,bx+bw-90,ry+17,'rgba(159,212,216,0.25)',1.4);});
  const doneCh=Array.from({length:PER_CHAPTER},(_,v)=>v).filter(v=>cleared.has(scene.chapter*PER_CHAPTER+v)).length;
- txt(`Chapter progress ${doneCh}/32 proven · atlas ${cleared.size}/384 scenes proven`,640,by+322,16,'#9fd4d8');
+ txt(`Chapter progress ${doneCh}/32 proven · atlas ${cleared.size}/512 scenes proven · wrong ${wrong} · hints ${hintsUsed}`,640,by+322,16,'#9fd4d8');
  // evidence named in full, wrapped
  const labels=scene.diffs.map(d=>'✓ '+d.label);
  let lineTxt='',ly=by+356;
@@ -779,33 +1045,34 @@ function drawWin(){
 function drawHelp(){
  ctx.fillStyle='rgba(4,24,32,0.96)';ctx.fillRect(0,0,W,H);
  txt('HOW THE TIDE WORKS',26,38,28,'#ffe9a8','left',800);
- txt('384 scenes · 12 chapters · 4,800 fair differences · click either picture where the tide changed something. Every difference is real, named in the evidence log, and ringed on both pictures when proven.',26,66,14.5,'#cfe8ea','left',600);
- txt('NINE MODES — G cycles, the MODE button too',26,102,17,'#ffd166','left',800);
- MODES.forEach((m,i)=>{const r2=MODE_RULES[m],ry=132+i*34;
-  txt(r2.label,26,ry,15,m===mode?'#ffd166':'#ffffff','left',800);
-  txt(r2.desc,190,ry,14.5,'#cfe8ea','left',600);});
- txt('CONTROLS',26,462,17,'#ffd166','left',800);
- const controls=['Click / tap either picture to prove a change · arrows or W/S/D aim, Enter marks, Tab switches picture',
-  'H compass hint (circles one change, costs tide-clock) · L loupe 2.2x · A tide atlas · P pause · M sound',
-  '1–9, 0, -, = open chapters 1–12 · [ and ] move between chapters · R retry scene · ? this help, Esc closes',
-  'Wrong clicks raise the water inside both pictures and cost seconds; the clock draining is the tide rising.',
+ txt('512 scenes · 16 chapters · 7,872 fair differences · click either picture where Madame Brine changed something.',26,66,14.5,'#cfe8ea','left',600);
+ txt('SIXTEEN MODES — G cycles, the MODE button too',26,102,17,'#ffd166','left',800);
+ MODES.forEach((m,i)=>{const r2=MODE_RULES[m],cx2=i<8?26:656,ry=132+(i%8)*34;
+  txt(r2.label,cx2,ry,14.5,m===mode?'#ffd166':'#ffffff','left',800);
+  txt(r2.desc,cx2+118,ry,12.8,'#cfe8ea','left',600);});
+ txt('🎲 TWENTY-FOUR GAMBITS [B] · MADAME BRINE, THE TIDE WARDEN',26,416,17,'#ffd166','left',800);
+ drawWarden(1216,52,1.1,0);
+ const controls=['B opens the gambit board: stake tide-clock seconds now, hold the condition to the proven case, and the scene score is multiplied — fail and Brine keeps the stake.',
+  'Madame Brine changed every scene and calls a wave every 50 seconds that steals 5 seconds of clock (never in Zen). Wrong clicks raise the water inside both pictures.',
+  'Click / tap either picture to prove a change · arrows or W/S/D aim, Enter marks, Tab switches picture · H hint · L loupe 2.2x · A atlas · P pause · M sound',
+  '1–9, 0, -, =, Z, X, C, V open chapters 1–16 · [ and ] move between chapters · R retry scene · ? this help, Esc closes',
   'Progress, best scene scores, mode and sound persist; the game resumes where you left off.'];
- controls.forEach((c,i)=>txt(c,26,492+i*30,14.5,'#cfe8ea','left',600));
- txt('Press ? or Esc to return to the scene.',640,682,15,'#9fd4d8');
+ controls.forEach((c,i)=>txt(c,26,446+i*30,13.8,'#cfe8ea','left',600));
+ txt('Press ? or Esc to return to the scene.',640,620,15,'#9fd4d8');
 }
-// ---------- tide atlas: all 384 scenes, proven or waiting ----------
+// ---------- tide atlas: all 512 scenes, proven or waiting ----------
 // One screen proves the depth the footer only claims: a painted
-// thumbnail of every chapter (all twelve, including the ones no
+// thumbnail of every chapter (all sixteen, including the ones no
 // gameplay screenshot reaches) and a numbered cell for every one of
-// the 384
-// scenes. Click a cell to play that scene; A or Esc returns.
+// the 512 scenes. Click a cell to play that scene; A or Esc returns.
 let atlasThumbs=null;
-function atlasCell(ch,v){return{x:150+v*34,y:216+ch*31,w:31,h:25};}
+function atlasCell(ch,v){return{x:150+v*34,y:208+ch*26,w:31,h:21};}
 function drawAtlas(){
  ctx.fillStyle='#06222b';ctx.fillRect(0,0,W,H);
- txt('THE TIDE ATLAS — 384 SCENES',26,32,28,'#ffe9a8','left',800);
+ txt('THE TIDE ATLAS — 512 SCENES',26,32,28,'#ffe9a8','left',800);
+ drawWarden(1216,40,1.05,0);
  const proven=cleared.size;
- txt(`${proven} of 384 scenes proven (${Math.round(proven/384*100)}%) · 12 chapters · 4,800 fair differences · click a scene to play it · A or Esc to return`,26,58,15,'#9fd4d8','left',600);
+ txt(`${proven} of 512 scenes proven (${Math.round(proven/512*100)}%) · 16 chapters · 7,872 fair differences · 16 modes · 24 gambits · click a scene to play it · A or Esc to return`,26,58,15,'#9fd4d8','left',600);
  if(!atlasThumbs){atlasThumbs=CHAPTERS.map((ch,i)=>{
    const keep=scene;scene=makeScene(i,5+i*3);
    const c=document.createElement('canvas');c.width=602;c.height=452;
@@ -813,56 +1080,74 @@ function drawAtlas(){
    paintPanel({x:0,y:0,w:602,h:452},0);ctx=main;scene=keep;return c;});}
  // twelve painted chapter thumbnails in two rows: every chapter is
  // visible proof, including the ones no gameplay screenshot reaches
- CHAPTERS.forEach((ch,i)=>{const bx=26+(i%6)*204,by=70+Math.floor(i/6)*72;
-  ctx.save();rr(bx,by,196,64,9);ctx.clip();
-  ctx.drawImage(atlasThumbs[i],40,80,522,230,bx,by,196,64);
-  ctx.fillStyle='rgba(6,34,43,0.82)';ctx.fillRect(bx,by+42,196,22);ctx.restore();
-  rr(bx,by,196,64,9);ctx.strokeStyle=i===scene.chapter?'#ffd166':'rgba(255,209,102,0.45)';
+ CHAPTERS.forEach((ch,i)=>{const bx=26+(i%8)*154,by=70+Math.floor(i/8)*66;
+  ctx.save();rr(bx,by,146,58,9);ctx.clip();
+  ctx.drawImage(atlasThumbs[i],40,80,522,230,bx,by,146,58);
+  ctx.fillStyle='rgba(6,34,43,0.85)';ctx.fillRect(bx,by+36,146,22);ctx.restore();
+  rr(bx,by,146,58,9);ctx.strokeStyle=i===scene.chapter?'#ffd166':'rgba(255,209,102,0.45)';
   ctx.lineWidth=i===scene.chapter?3:1.6;ctx.stroke();
-  txt(`${i+1}. ${ch.name}`,bx+8,by+53,12.5,'#ffe9a8','left');
-  txt(`${chapterDiffs(i)}/scene`,bx+188,by+53,11,'#9fd4d8','right');});
+  txt(`${i+1}. ${ch.name}`,bx+7,by+47,10.8,'#ffe9a8','left');
+  txt(`${chapterDiffs(i)}`,bx+139,by+47,10.5,'#9fd4d8','right');});
  CHAPTERS.forEach((ch,i)=>{
-  const ry=216+i*31;
-  txt(ch.name,26,ry+9,12.5,'#e8f4f4','left');
+  const ry=208+i*26;
+  txt(ch.name,26,ry+8,11.5,'#e8f4f4','left');
   const done=Array.from({length:PER_CHAPTER},(_,v)=>v).filter(v=>cleared.has(i*PER_CHAPTER+v)).length;
-  txt(`${done}/32 · ${PER_CHAPTER*chapterDiffs(i)} diffs`,26,ry+23,10.5,'#7fe0a8','left');
+  txt(`${done}/32 · ${PER_CHAPTER*chapterDiffs(i)} diffs`,26,ry+19,9.8,'#7fe0a8','left');
   for(let v=0;v<PER_CHAPTER;v++){const c=atlasCell(i,v),idx=i*PER_CHAPTER+v;
    rr(c.x,c.y,c.w,c.h,5);
    ctx.fillStyle=cleared.has(idx)?'rgba(46,154,92,0.85)':idx===sceneIdx?'#ffd166':'rgba(255,255,255,0.10)';
    ctx.fill();
-   txt(String(idx+1),c.x+c.w/2,c.y+c.h/2+1,10.5,
+   txt(String(idx+1),c.x+c.w/2,c.y+c.h/2+1,9.8,
     idx===sceneIdx&&!cleared.has(idx)?'#06222b':'#e8f4f4');
    if(bestScores[idx])circ(c.x+c.w-4,c.y+4,2.6,'#ffd166');}});
- txt('Green is proven, gold is where you stand, a gold dot marks a best score. Every cell is a real named scene.',640,606,14,'#7fb5ba');
- txt(`Mode: ${rules().label} — ${rules().desc}`,640,632,14,'#9fd4d8');
- txt('G cycles nine modes: Story · Zen · Blitz · Lantern · Purist · Precision · 3 Strikes · Memory · Endless Tide',640,656,14,'#9fd4d8');
+ txt('Green is proven, gold is where you stand, a gold dot marks a best score. Every cell is a real named scene Madame Brine tampered with.',640,640,13.5,'#7fb5ba');
+ txt(`Mode: ${rules().label} — ${rules().desc} · B wagers one of 24 gambits`,640,664,13.5,'#9fd4d8');
+ txt('G cycles sixteen modes: Story · Zen · Blitz · Lantern · Purist · Precision · 3 Strikes · Memory · Endless · Storm · Fragile · Duo · Fading · Veil · Golden · Tidefall',640,688,13,'#9fd4d8');
 }
 // ---------- interaction ----------
 function trySpot(panel,fx,fy,px,py){
- if(paused||won||atlasOpen||(mode!=='zen'&&timeLeft<=0))return;
+ if(paused||won||atlasOpen||gambitOpen||helpOpen||(mode!=='zen'&&timeLeft<=0))return;
  // only the clicked picture counts: the empty spot a prop moved from
  // (or where an extra copy is not) used to score as a find
- const d=scene.diffs.find(d=>{if(d.found)return false;const q=diffPos(d,panel);
-  return Math.hypot(q.x-fx,(q.y-fy)*1.3)<rules().radius;});
- if(d){d.found=true;d.foundAt=performance.now();streak++;const gain=(100+25*(streak-1))*rules().gain;score+=gain;
+ // nearest change wins the click: with 28 props a wide radius can
+ // cover two centres, and crediting the farther one reads as a bug
+ let d=null,bestD=rules().radius;
+ scene.diffs.forEach(cand=>{if(cand.found)return;const q=diffPos(cand,panel);
+  const dd=Math.hypot(q.x-fx,(q.y-fy)*1.3);
+  if(dd<bestD){bestD=dd;d=cand;}});
+ if(d&&rules().alternate&&nextPanel!==null&&panel!==nextPanel){
+  toast=`🌊 Duo: prove the next change on the ${nextPanel===0?'left':'right'} picture`;toastT=2.2;
+  setStatus(toast);return;}
+ if(d){d.found=true;d.foundAt=performance.now();streak++;maxStreak=Math.max(maxStreak,streak);
+  if(firstFindAt===null)firstFindAt=sceneElapsed;
+  if(rules().alternate)nextPanel=1-panel;
+  let gain=(100+25*(streak-1))*rules().gain;
+  if(rules().goldenFirst&&foundCount()===1)gain*=5;
+  score+=gain;
   splashes.push({x:px,y:py,r:8,a:0.95,c:'255,209,102'});
   const hp=diffPos(d,1);
   if(hintMark&&Math.hypot(hintMark.x-hp.x,hintMark.y-hp.y)<0.2)hintMark=null;
   toast=`✓ ${d.label} +${gain}`;toastT=2.4;sfx.found(streak);
   setStatus(`${toast}. ${scene.diffs.length-foundCount()} still hidden.`);
-  if(foundCount()===scene.diffs.length){won=true;timeBonus=mode==='zen'?0:Math.ceil(timeLeft)*5;score+=timeBonus;cleared.add(sceneIdx);
-   localStorage.setItem('tide-cleared-v4',JSON.stringify([...cleared]));
+  if(foundCount()===scene.diffs.length){won=true;timeBonus=mode==='zen'?0:Math.ceil(timeLeft)*5;score+=timeBonus;
+   if(activeGambit){gambitWon=gambitHolds(activeGambit);
+    gambitBonus=gambitWon?Math.round((score-timeBonus)*(activeGambit.mult-1)):0;
+    score+=gambitBonus;}
+   cleared.add(sceneIdx);
+   localStorage.setItem('tide-cleared-v5',JSON.stringify([...cleared]));
    if(!bestScores[sceneIdx]||score>bestScores[sceneIdx]){bestScores[sceneIdx]=score;
-    localStorage.setItem('tide-best-v4',JSON.stringify(bestScores));}
+    localStorage.setItem('tide-best-v5',JSON.stringify(bestScores));}
    if(rules().endless){chainScore+=score;chainScenes++;carryClock=Math.min(240,Math.ceil(timeLeft)+45);}
    sfx.win();
    setStatus(`Case proven. All ${scene.diffs.length} changes found, score ${score}. Press Enter for the next scene.`);}
- }else{wrong++;streak=0;timeLeft=Math.max(0,timeLeft-wrongCost());if(!reducedMotion)shake=1;sfx.wrong();
+ }else{wrong++;streak=0;timeLeft=Math.max(0,timeLeft-wrongCost());
+  if(rules().loseHint&&hints>0)hints--;
+  if(!reducedMotion)shake=1;sfx.wrong();
   splashes.push({x:px,y:py,r:6,a:0.9});
   if(rules().strikes&&wrong>=rules().strikes){timeLeft=0;
    toast='🌊 Three strikes — the tide takes this scene';toastT=3;
    setStatus('Three strikes. The tide took the scene. Press R to retry.');return;}
-  toast=mode==='zen'?'🌊 Not there — zen, no cost':rules().strikes?`🌊 Strike ${wrong} of ${rules().strikes}`:`🌊 Wrong — the water rises, −${wrongCost()} seconds`;toastT=2;
+  toast=mode==='zen'?'🌊 Not there — zen, no cost':rules().strikes?`🌊 Strike ${wrong} of ${rules().strikes}`:rules().loseHint?`🌊 Wrong — −${wrongCost()}s and a hint shatters (${hints} left)`:`🌊 Madame Brine smiles — wrong, −${wrongCost()} seconds`;toastT=2;
   setStatus(mode==='zen'?'Wrong. No cost in zen mode.':`Wrong. Minus ${wrongCost()} seconds, ${fmtTime(timeLeft)} left.`);}
 }
 function panelAt(x,y){for(let i=0;i<2;i++){const p=PANELS[i];
@@ -872,16 +1157,20 @@ function toGame(e){const r=cv.getBoundingClientRect();
 cv.addEventListener('pointermove',e=>{mouse=toGame(e);aimVisible=false;});
 cv.addEventListener('pointerdown',e=>{const m=toGame(e);mouse=m;aimVisible=false;cv.focus();startWaves();
  if(helpOpen){helpOpen=false;return;}
- if(atlasOpen){for(let i=0;i<12;i++)for(let v=0;v<PER_CHAPTER;v++){const c=atlasCell(i,v);
+ if(gambitOpen){for(let i=0;i<GAMBITS.length;i++){const c=gambitCard(i);
+   if(m.x>=c.x&&m.x<=c.x+c.w&&m.y>=c.y&&m.y<=c.y+c.h){takeGambit(i);return;}}
+  gambitOpen=false;return;}
+ if(atlasOpen){for(let i=0;i<16;i++)for(let v=0;v<PER_CHAPTER;v++){const c=atlasCell(i,v);
    if(m.x>=c.x&&m.x<=c.x+c.w&&m.y>=c.y&&m.y<=c.y+c.h){atlasOpen=false;loadScene(i*PER_CHAPTER+v);return;}}
   atlasOpen=false;return;}
  // chapter strip + buttons: a chapter opens at its first unproven scene
- if(m.y>=618&&m.y<=662){for(let i=0;i<12;i++)if(m.x>=26+i*65&&m.x<=86+i*65){
+ if(m.y>=618&&m.y<=662){for(let i=0;i<16;i++)if(m.x>=26+i*49&&m.x<=71+i*49){
    const first=Array.from({length:PER_CHAPTER},(_,v)=>i*PER_CHAPTER+v).find(v=>!cleared.has(v));
    loadScene(first===undefined?i*PER_CHAPTER:first);return;}
-  if(m.x>=812&&m.x<=944){cycleMode();return;}
-  if(m.x>=950&&m.x<=1030){atlasOpen=true;sfx.ui();return;}
-  if(m.x>=1036&&m.x<=1152){useHint();return;}if(m.x>=1158&&m.x<=1254){toggleLoupe();return;}}
+  if(m.x>=816&&m.x<=920){cycleMode();return;}
+  if(m.x>=924&&m.x<=996){atlasOpen=true;sfx.ui();return;}
+  if(m.x>=1000&&m.x<=1078){gambitOpen=true;sfx.ui();return;}
+  if(m.x>=1082&&m.x<=1164){useHint();return;}if(m.x>=1168&&m.x<=1254){toggleLoupe();return;}}
  const hit=panelAt(m.x,m.y);if(hit){aim={x:hit.fx,y:hit.fy,panel:hit.panel};trySpot(hit.panel,hit.fx,hit.fy,m.x,m.y);}});
 function cycleMode(){mode=MODES[(MODES.indexOf(mode)+1)%MODES.length];
  localStorage.setItem('tide-mode',mode);
@@ -909,8 +1198,9 @@ addEventListener('keydown',e=>{
   if(waveGain)waveGain.gain.value=muted?0:0.012;if(!muted)startWaves();
   toast=muted?'Sound off':'Sound on';toastT=1.4;return;}
  if(k==='h'){useHint();return;}if(k==='l'){toggleLoupe();return;}
- if(k==='a'){atlasOpen=!atlasOpen;sfx.ui();setStatus(atlasOpen?'Tide atlas: 384 scenes in 12 chapters. Click a scene to play it, A or Escape to return.':'Atlas closed.');return;}
- if(k==='escape'){atlasOpen=false;return;}
+ if(k==='a'){atlasOpen=!atlasOpen;gambitOpen=false;sfx.ui();setStatus(atlasOpen?'Tide atlas: 512 scenes in 16 chapters. Click a scene to play it, A or Escape to return.':'Atlas closed.');return;}
+ if(k==='b'){gambitOpen=!gambitOpen;atlasOpen=false;sfx.ui();setStatus(gambitOpen?'Wager gambits: 24 gambits. Click one to stake tide-clock seconds for a score multiplier. B or Escape to return.':'Gambit board closed.');return;}
+ if(k==='escape'){atlasOpen=false;gambitOpen=false;return;}
  if(k==='g'){cycleMode();return;}
  if(k==='r'){loadScene(sceneIdx);return;}
  if(k==='tab'){e.preventDefault();aimVisible=true;aim.panel=1-aim.panel;return;}
@@ -924,11 +1214,11 @@ addEventListener('keydown',e=>{
  if(k==='arrowright'||k==='d')aim.x=Math.min(0.98,aim.x+step);
  if(k==='arrowup'||k==='w')aim.y=Math.max(0.03,aim.y-step);
  if(k==='arrowdown'||k==='s')aim.y=Math.min(0.97,aim.y+step);
- const chapterKeys={'1':0,'2':1,'3':2,'4':3,'5':4,'6':5,'7':6,'8':7,'9':8,'0':9,'-':10,'=':11};
+ const chapterKeys={'1':0,'2':1,'3':2,'4':3,'5':4,'6':5,'7':6,'8':7,'9':8,'0':9,'-':10,'=':11,'z':12,'x':13,'c':14,'v':15};
  if(k in chapterKeys){const base=chapterKeys[k]*PER_CHAPTER;
   const first=Array.from({length:PER_CHAPTER},(_,v)=>base+v).find(v=>!cleared.has(v));
   loadScene(first===undefined?base:first);return;}
- if(k==='['||k===']'){const ch=(scene.chapter+(k===']'?1:11))%12,base=ch*PER_CHAPTER;
+ if(k==='['||k===']'){const ch=(scene.chapter+(k===']'?1:15))%16,base=ch*PER_CHAPTER;
   const first=Array.from({length:PER_CHAPTER},(_,v)=>base+v).find(v=>!cleared.has(v));
   loadScene(first===undefined?base:first);}
 });
@@ -937,31 +1227,45 @@ if(SHOT){
  mode='story';bestScores={}; // screenshots must not inherit a profile
  // one consistent story: scene score is this scene only (100 + 25 per
  // streak step), earlier chapters proven in the strip
- const conf={'1':[0,4,475,3,132,0],'2':[64,5,650,4,104,64],'3':[32,4,450,2,118,32],'4':[192,6,850,5,74,176]}[SHOT]||[0,4,475,3,132,0];
+ const conf={'1':[0,4,475,3,150,0],'2':[64,5,650,4,128,64],'3':[32,4,450,2,140,32],'4':[224,6,850,5,96,300]}[SHOT]||[0,4,475,3,150,0];
  loadScene(conf[0]);score=conf[2];streak=conf[3];timeLeft=conf[4];
  cleared=new Set([...Array(conf[5]).keys()]);
  scene.diffs.slice(0,conf[1]).forEach(d=>d.found=true);
+ maxStreak=conf[3];sceneElapsed=42;firstFindAt=9;wardenTimer=31;
+ if(SHOT==='1')activeGambit=GAMBITS[0]; // cover shows a live wager
  toast=`✓ ${scene.diffs[conf[1]-1].label} +${100+25*(conf[3]-1)}`;toastT=9;
  if(SHOT==='2'){loupe=true;const p=PANELS[1];
   // centre the loupe on a prop, not a sign board: a magnified board
   // filled the whole lens and read as an overlay bug, not inspection
-  const d=scene.diffs.slice(conf[1]).find(d=>['colour','resized','flipped','moved','added'].includes(d.kind)&&d.x>0.22&&d.x<0.72&&d.y>0.34&&d.y<0.74)
+  const cand=scene.diffs.slice(conf[1]).filter(d=>['colour','resized','flipped','moved','added'].includes(d.kind)&&d.x>0.22&&d.x<0.72&&d.y>0.34&&d.y<0.74);
+  const d=cand.sort((a,b)=>Math.min(...scene.diffs.slice(0,conf[1]).map(f=>Math.hypot(f.x-b.x,f.y-b.y)))
+   -Math.min(...scene.diffs.slice(0,conf[1]).map(f=>Math.hypot(f.x-a.x,f.y-a.y))))[0]
    ||scene.diffs.slice(conf[1]).find(d=>d.kind!=='missing'&&d.kind!=='sign')||scene.diffs[conf[1]];
   const dp=diffPos(d,1);mouse={x:p.x+dp.x*p.w,y:p.y+dp.y*p.h};
   toast='🔍 Loupe 2.2× — compare with the left picture';}
  if(SHOT==='4'){atlasOpen=true;toast='';toastT=0;}
  if(SHOT==='3'){hints=2;
-  const left=scene.diffs.filter(d=>!d.found&&['colour','sign','resized','flipped'].includes(d.kind)&&d.x<0.84&&d.y>0.16);
+  const left=scene.diffs.filter(d=>!d.found&&['colour','sign','resized','flipped'].includes(d.kind)&&d.x<0.84&&d.y>0.3&&d.y<0.7);
   const d=left.sort((a,b)=>Math.min(...scene.diffs.filter(f=>f.found).map(f=>Math.hypot(f.x-b.x,f.y-b.y)))
    -Math.min(...scene.diffs.filter(f=>f.found).map(f=>Math.hypot(f.x-a.x,f.y-a.y))))[0];
   hintMark=diffPos(d,1);toast='🧭 The compass circles one change (−10s)';}
  draw();
 }else{
  // resume where the player left off; cleared scenes already persisted
- loadScene(Math.min(383,Math.max(0,parseInt(localStorage.getItem('tide-scene-v4')||'0',10)||0)));
+ loadScene(Math.min(511,Math.max(0,parseInt(localStorage.getItem('tide-scene-v5')||'0',10)||0)));
  let last=performance.now();
  (function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
-  if(playing&&!paused&&!won&&!atlasOpen&&mode!=='zen'&&timeLeft>0){timeLeft=Math.max(0,timeLeft-dt);
+  if(playing&&!paused&&!won&&!atlasOpen&&!gambitOpen&&!helpOpen&&mode!=='zen'&&timeLeft>0){
+   const drain=(rules().drain||1)+(rules().drainPerFind?foundCount()*rules().drainPerFind:0);
+   timeLeft=Math.max(0,timeLeft-dt*drain);sceneElapsed+=dt;
+   // Madame Brine calls a wave every fifty seconds: five seconds gone,
+   // announced in the tide bar countdown so it is pressure, not theft
+   wardenTimer-=dt;
+   if(wardenTimer<=0){wardenTimer=50;wardenTaunt++;
+    if(timeLeft>8){timeLeft=Math.max(0,timeLeft-5);
+     toast=`🌊 Madame Brine calls a wave — −5 seconds. “${WARDEN_TAUNTS[wardenTaunt%WARDEN_TAUNTS.length]}”`;toastT=3;
+     if(!reducedMotion)shake=1;sfx.wrong();
+     setStatus(`Madame Brine called a wave. Minus 5 seconds, ${fmtTime(timeLeft)} left.`);}}
    const sec=Math.ceil(timeLeft);
    if(sec!==lastTickSec){lastTickSec=sec;
     if(sec<=10&&sec>0)beep(1175,0.07,'sine',0.03);
@@ -970,4 +1274,10 @@ if(SHOT){
   splashes=splashes.filter(s=>(s.r+=dt*90,s.a-=dt*1.6,s.a>0));
   draw();requestAnimationFrame(loop);})(last);
 }
-window.__tide={get scene(){return scene;},loadScene,trySpot,totalScenes:TOTAL_SCENES,get score(){return score;}};
+window.__tide={get scene(){return scene;},loadScene,trySpot,takeGambit,cycleMode,useHint,toggleLoupe,
+ totalScenes:TOTAL_SCENES,gambits:GAMBITS,modes:MODES,
+ get score(){return score;},get timeLeft(){return timeLeft;},get mode(){return mode;},
+ get activeGambit(){return activeGambit;},get gambitBonus(){return gambitBonus;},
+ get won(){return won;},get wrong(){return wrong;},get hints(){return hints;},
+ setMode(m){if(MODE_RULES[m]){mode=m;loadScene(sceneIdx);}},
+ openGambits(){gambitOpen=true;},openAtlas(){atlasOpen=true;},openHelp(){helpOpen=true;}};
