@@ -1,7 +1,9 @@
 // THE TIDE DID IT — One Wave Later. A spot-the-difference investigation:
-// the tide passed through each scene and quietly changed ten things.
-// 6 chapters x 20 scenes = 120 scenes, 10 fair differences each = 1,200.
-// Click either picture. Wrong clicks raise the water and cost 8 seconds.
+// the tide passed through each scene and quietly changed things.
+// 6 chapters x 40 scenes = 240 scenes; chapters hide 10 to 15 fair
+// differences a scene, 3,000 in all. Three modes (Story, Zen, Blitz)
+// and a tide atlas of all 240 scenes. Click either picture; in Story
+// a wrong click raises the water and costs 8 seconds.
 import { CHAPTERS, makeScene, diffPos, rng } from './scenes.js';
 const cv=document.getElementById('game');let ctx=cv.getContext('2d');
 const W=1280,H=720;let DPR=1;
@@ -12,10 +14,17 @@ const SHOT=qs.get('shot');
 // ---------- state ----------
 let sceneIdx=0,scene=makeScene(0,0),score=0,streak=0,wrong=0,timeLeft=150,playing=true,paused=false;
 let muted=localStorage.getItem('tide-muted')==='1';
-let hints=3,sceneTime=170,loupe=false,mouse={x:640,y:360},aim={x:0.3,y:0.45,panel:0},hintMark=null,toast='',toastT=0,shake=0,splashes=[],won=false;
-// sets raise the difficulty: each chapter gives less tide-clock time
-// and fewer compass hints than the one before (170s/3 down to 120s/1)
-const chapterClock=ch=>170-ch*10, chapterHints=ch=>ch<2?3:ch<4?2:1;
+let hints=3,sceneTime=170,loupe=false,atlasOpen=false,mode=localStorage.getItem('tide-mode')||'story',mouse={x:640,y:360},aim={x:0.3,y:0.45,panel:0},hintMark=null,toast='',toastT=0,shake=0,splashes=[],won=false;
+// chapters raise the difficulty three ways at once: more differences
+// hidden (10 up to 15), less tide-clock per difference (170s down to
+// 150s) and fewer compass hints (3 down to 1)
+const chapterClock=ch=>170-ch*4, chapterHints=ch=>ch<2?3:ch<4?2:1;
+// three real modes: Story (clock and costs), Zen (no clock, no costs,
+// unhurried proving) and Blitz (half the clock, double gains, wrong
+// clicks cost 12s) — G or the MODE button cycles them
+const MODES=['story','zen','blitz'];
+const wrongCost=()=>mode==='zen'?0:mode==='blitz'?12:8;
+const hintCost=()=>mode==='zen'?0:10;
 // the keyboard crosshair appears only once the keyboard is used, and the
 // loupe then follows the aim instead of a mouse that may not exist
 let aimVisible=false,lastTickSec=150;
@@ -23,13 +32,13 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const setStatus=s=>{document.getElementById('status').textContent=s;};
 let cleared=new Set(JSON.parse(localStorage.getItem('tide-cleared-v3')||'[]'));
 const foundCount=()=>scene.diffs.filter(d=>d.found).length;
-const TOTAL_SCENES=120;
-function loadScene(i){sceneIdx=((i%TOTAL_SCENES)+TOTAL_SCENES)%TOTAL_SCENES;scene=makeScene(Math.floor(sceneIdx/20),sceneIdx%20);
- sceneTime=chapterClock(scene.chapter);timeLeft=sceneTime;lastTickSec=sceneTime;
+const TOTAL_SCENES=240, PER_CHAPTER=40;
+function loadScene(i){sceneIdx=((i%TOTAL_SCENES)+TOTAL_SCENES)%TOTAL_SCENES;scene=makeScene(Math.floor(sceneIdx/PER_CHAPTER),sceneIdx%PER_CHAPTER);
+ sceneTime=chapterClock(scene.chapter)*(mode==='blitz'?0.5:1);timeLeft=sceneTime;lastTickSec=sceneTime;
  wrong=0;streak=0;score=0;hints=chapterHints(scene.chapter);hintMark=null;won=false;playing=true;paused=false;
  if(!SHOT)localStorage.setItem('tide-scene-v3',String(sceneIdx));
- toast=`Scene ${sceneIdx+1} of 120 — ten changes hide here`;toastT=3;
- setStatus(`${scene.ch.name}: ${scene.name}. Scene ${sceneIdx+1} of 120, ten changes hidden.`);}
+ toast=`Scene ${sceneIdx+1} of 240 — ${scene.diffs.length} changes hide here`;toastT=3;
+ setStatus(`${scene.ch.name}: ${scene.name}. Scene ${sceneIdx+1} of 240, ${scene.diffs.length} changes hidden.`);}
 // ---------- audio ----------
 let AC=null;function beep(f,d=0.12,type='sine',g=0.05){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
  const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;
@@ -133,7 +142,15 @@ function drawBG(x,y,w,h,sc,side){
   for(let k=0;k<6;k++)circ(x+w*(0.1+k*0.16),ty+h*0.26,11,'rgba(10,16,30,0.9)');
   ctx.strokeStyle='rgba(255,209,102,0.8)';ctx.lineWidth=4;ctx.beginPath();
   ctx.moveTo(x+4,y+h*0.3);ctx.quadraticCurveTo(x+w/2,y+h*0.22,x+w-4,y+h*0.3);ctx.stroke();
- } else { // harbor / market / snow: houses with lit windows and awnings
+ } else if(sc.chapter===1){ // night market: stall row under lantern strings, no houses
+  for(let i2=0;i2<4;i2++){const bx=x+w*(0.03+i2*0.25),bw=w*0.22,by=y+h*0.62;
+   ctx.fillStyle=shadeAny(ch.far,1.6);ctx.fillRect(bx,by-h*0.2,bw,h*0.2);
+   for(let sIdx=0;sIdx<6;sIdx++){ctx.fillStyle=sIdx%2?'#f4f1de':ch.accent;
+    ctx.beginPath();ctx.moveTo(bx+sIdx*bw/6,by-h*0.2);ctx.lineTo(bx+(sIdx+1)*bw/6,by-h*0.2);
+    ctx.lineTo(bx+bw/2,by-h*0.34);ctx.closePath();ctx.fill();}
+   ctx.fillStyle='rgba(255,233,168,0.92)';ctx.fillRect(bx+bw*0.14,by-h*0.14,bw*0.72,h*0.09);
+   circ(bx+bw*0.2,by-h*0.38,7,'#ffb703');circ(bx+bw*0.8,by-h*0.38,7,'#ff9e6b');}
+ } else { // harbor / snow: houses with lit windows and awnings
   for(let k=0;k<26;k++){ctx.fillStyle=r()<0.7?'rgba(255,209,102,0.9)':'rgba(255,255,255,0.35)';
    ctx.fillRect(x+r()*w,y+h*(0.44+r()*0.15),5,7);}
   for(let i2=0;i2<5;i2++){const bx=x+w*(0.04+i2*0.2),bw=w*0.16,bh=h*(0.2+((i2*29+sc.chapter*7)%5)*0.022),by=y+h*0.62-bh;
@@ -343,6 +360,9 @@ function paintPanel(p,side){
   // not shelves floating in the sky; identical in both panels, drawn
   // before the props so lower rows occlude them and no diff is hidden
   const foot=p.y+p.h*0.93;
+  // posts only where a pier makes sense (harbor, market, reef); in the
+  // glasshouse, station and snow a pad is a stone plinth, not a pier
+  if(![0,1,4].includes(scene.chapter))return;
   ctx.globalAlpha=0.34;ctx.fillStyle=scene.chapter===4?shade(scene.ch.far,1.25):shade(scene.ch.ground,0.5);
   ctx.fillRect(px-pw/2+8,sy+9,5,foot-sy-9);ctx.fillRect(px+pw/2-13,sy+9,5,foot-sy-9);
   ctx.globalAlpha=0.16;ctx.fillStyle='#0a1c22';
@@ -434,7 +454,7 @@ function drawPanel(p,side){
   // with badges on the diagonal covered the sign text it was proving
   // a fresh find pops: the ring lands oversized and settles in ~0.4s
   const pop=d.foundAt?1+0.4*Math.exp(-(performance.now()-d.foundAt)/160):1;
-  const mr=Math.max(27,Math.min(45,50*Math.max(o.s*0.92,o.type==='sign'?0.66:0)))*pop;
+  const mr=Math.max(24,Math.min(38,44*Math.max(o.s*0.92,o.type==='sign'?0.66:0)))*pop; // 15 finds must not bury the picture
   ctx.strokeStyle='rgba(255,209,102,0.35)';ctx.lineWidth=10;ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.stroke();
   ctx.strokeStyle='#ffd166';ctx.lineWidth=4.5;ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.stroke();
   const bx2=Math.min(p.x+p.w-13,mx+mr+8),bx1=Math.max(p.x+12,mx-mr-8);
@@ -460,12 +480,12 @@ function draw(){
  ctx.fillStyle=g;ctx.fillRect(-12,0,W+24,H);
  // header
  txt('THE TIDE DID IT',26,30,30,'#ffe9a8','left',800);
- txt('one wave later · spot the ten changes',28,58,15,'#9fd4d8','left',600,'Georgia,serif');
+ txt('one wave later · spot what the tide changed',28,58,15,'#9fd4d8','left',600,'Georgia,serif');
  txt(`Chapter ${scene.chapter+1} · ${scene.ch.name}`,640,28,21,'#ffffff');
- txt(`${scene.name} · Scene ${sceneIdx+1} of 120 · ${fmtTime(sceneTime)} clock`,640,54,15,'#9fd4d8');
- const left=10-foundCount();
+ txt(`${scene.name} · Scene ${sceneIdx+1} of 240 · ${scene.diffs.length} diffs · ${mode==='zen'?'zen, no clock':fmtTime(sceneTime)+' clock'}`,640,54,15,'#9fd4d8');
+ const left=scene.diffs.length-foundCount();
  txt(`${left} STILL HIDDEN`,1032,30,26,left?'#ffd166':'#7fe0a8','right',800);
- txt(`${foundCount()} of 10 found`,1032,58,15,'#cfe8ea','right');
+ txt(`${foundCount()} of ${scene.diffs.length} found`,1032,58,15,'#cfe8ea','right');
  txt('SCENE SCORE '+score.toLocaleString(),1254,30,21,'#ffffff','right',800);
  txt(streak>1?`streak ×${streak}`:'',1254,58,15,'#ffd166','right');
  // tide clock bar
@@ -473,7 +493,8 @@ function draw(){
  const frac=Math.max(0,timeLeft/sceneTime);
  rr(26,76,1228*frac,26,13);const tg=ctx.createLinearGradient(26,0,1254,0);
  tg.addColorStop(0,'#2e9a8c');tg.addColorStop(1,frac<0.25?'#e4572e':'#3a9ac4');ctx.fillStyle=tg;ctx.fill();
- txt(`🌊 TIDE CLOCK ${fmtTime(timeLeft)} · wrong click −8s · compass hint −10s${wrong?` · ${wrong} wrong so far`:''}`,640,90,16,'#ffffff');
+ txt(mode==='zen'?`🌊 ZEN — no tide clock, no costs · ${left} changes still hide here`
+  :`🌊 TIDE CLOCK ${fmtTime(timeLeft)} · wrong click −${wrongCost()}s · compass hint −${hintCost()}s${wrong?` · ${wrong} wrong so far`:''}`,640,90,16,'#ffffff');
  PANELS.forEach((p,i)=>drawPanel(p,i));
  // splashes
  splashes.forEach(s=>{ctx.strokeStyle=`rgba(${s.c||'160,220,255'},${s.a})`;ctx.lineWidth=3;
@@ -487,36 +508,43 @@ function draw(){
  // evidence log + controls
  const found=scene.diffs.filter(d=>d.found);
  txt('EVIDENCE',26,592,14,'#ffd166','left',800);
- if(found.length){let fs=14;const widths=()=>found.map(d=>{ctx.font=`600 ${fs}px Georgia,serif`;
-   return ctx.measureText('✓ '+d.label).width+16;});
-  while(widths().reduce((a,b)=>a+b+6,112)>1254&&fs>10)fs-=1;
-  let bx=112;found.forEach((d,i)=>{const wdt=widths()[i];
-   rr(bx,578,wdt,28,14);ctx.fillStyle='rgba(46,154,92,0.25)';ctx.fill();
-   ctx.strokeStyle='rgba(127,224,168,0.6)';ctx.lineWidth=1.4;ctx.stroke();
-   txt('✓ '+d.label,bx+wdt/2,593,fs,'#c9f2d8');bx+=wdt+6;});}
+ if(found.length){ // past ten finds the log wraps to two rows: one row
+  // of 15 chips ran off the right edge in Snow Village
+  const rows=found.length>10?[found.slice(0,8),found.slice(8)]:[found];
+  rows.forEach((row,ri)=>{let fs=rows.length>1?12:14;
+   const widths=()=>row.map(d=>{ctx.font=`600 ${fs}px Georgia,serif`;
+    return ctx.measureText('✓ '+d.label).width+16;});
+   while(widths().reduce((a,b)=>a+b+6,112)>1254&&fs>9)fs-=0.5;
+   let bx=112;const by=rows.length>1?572+ri*24:578,bh=rows.length>1?22:28;
+   row.forEach((d,i)=>{const wdt=widths()[i];
+    rr(bx,by,wdt,bh,bh/2);ctx.fillStyle='rgba(46,154,92,0.25)';ctx.fill();
+    ctx.strokeStyle='rgba(127,224,168,0.6)';ctx.lineWidth=1.4;ctx.stroke();
+    txt('✓ '+d.label,bx+wdt/2,by+bh/2+1,fs,'#c9f2d8');bx+=wdt+6;});});}
  else txt('click either picture where the tide changed something',112,592,15,'#9fd4d8','left',600);
  // chapter strip
  CHAPTERS.forEach((ch,i)=>{
-  const bx=26+i*158,bw=150,active=i===scene.chapter;
+  const bx=26+i*132,bw=124,active=i===scene.chapter;
   rr(bx,618,bw,44,10);ctx.fillStyle=active?'#ffd166':'rgba(255,255,255,0.09)';ctx.fill();
   if(active){ctx.strokeStyle='#fff3d6';ctx.lineWidth=2;ctx.stroke();}
-  const done=Array.from({length:20},(_,v)=>v).filter(v=>cleared.has(i*20+v)).length;
-  txt(`${i+1}. ${ch.name}`,bx+bw/2,634,15,active?'#06222b':'#e8f4f4');
-  txt(done?`${done}/20 scenes proven`:'20 scenes · 200 diffs',bx+bw/2,652,12,active?'#5a4a1a':'#9fd4d8');});
+  const done=Array.from({length:PER_CHAPTER},(_,v)=>v).filter(v=>cleared.has(i*PER_CHAPTER+v)).length;
+  txt(`${i+1}. ${ch.name}`,bx+bw/2,634,13.5,active?'#06222b':'#e8f4f4');
+  txt(done?`${done}/40 proven`:`40 scenes · ${40*(10+i)} diffs`,bx+bw/2,652,11.5,active?'#5a4a1a':'#9fd4d8');});
  // buttons right
- const btns=[['🧭 HINT ×'+hints+' · −10s [H]',982,158],['🔍 LOUPE '+(loupe?'ON':'[L]'),1148,106]];
+ const btns=[['MODE: '+mode.toUpperCase()+' [G]',818,118],['🗺 ATLAS [A]',942,84],
+  ['🧭 HINT ×'+hints+(hintCost()?' −10s':''),1032,118],['🔍 LOUPE '+(loupe?'ON':'[L]'),1156,98]];
  btns.forEach(([label,bx,bw])=>{rr(bx,618,bw,44,10);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fill();
-  ctx.strokeStyle='rgba(255,209,102,0.7)';ctx.lineWidth=1.6;ctx.stroke();txt(label,bx+bw/2,641,13,'#ffe9a8');});
- txt(`120 scenes · 6 chapters · 1,200 fair differences · click either picture · arrows + Enter aim · Tab switch picture · P pause · M sound ${muted?'off':'on'}`,640,690,14,'#7fb5ba');
+  ctx.strokeStyle='rgba(255,209,102,0.7)';ctx.lineWidth=1.6;ctx.stroke();txt(label,bx+bw/2,641,12,'#ffe9a8');});
+ txt(`240 scenes · 6 chapters · 3,000 fair differences · Story/Zen/Blitz · click either picture · arrows + Enter · Tab picture · A atlas · P pause · M sound ${muted?'off':'on'}`,640,690,14,'#7fb5ba');
  if(toastT>0&&toast){ctx.font='700 16px Georgia,serif';
   const tw=Math.min(760,ctx.measureText(toast).width+44);
   rr(640-tw/2,532,tw,32,16);ctx.fillStyle='rgba(6,34,43,0.92)';ctx.fill();
   ctx.strokeStyle='#ffd166';ctx.lineWidth=1.6;ctx.stroke();txt(toast,640,549,16,'#ffe9a8');}
- if(loupe)drawLoupe();
+ if(atlasOpen)drawAtlas();
+ if(loupe&&!atlasOpen)drawLoupe();
  if(paused)overlay('PAUSED','The tide waits for no one — except now.','Press P to resume');
- if(won)overlay('CASE PROVEN 🌊',`All ten changes found · score ${score.toLocaleString()} · ${fmtTime(timeLeft)} to spare`,
-  sceneIdx<119?'Press Enter for the next scene':'Every scene proven — press Enter to play again');
- if(playing&&timeLeft<=0&&!won)overlay('THE TIDE TOOK IT',`${foundCount()} of 10 proven before the water rose`,'Press R to retry this scene');
+ if(won&&!atlasOpen)overlay('CASE PROVEN 🌊',`All ${scene.diffs.length} changes found · score ${score.toLocaleString()}${mode==='zen'?'':' · '+fmtTime(timeLeft)+' to spare'}`,
+  sceneIdx<239?'Press Enter for the next scene':'Every scene proven — press Enter to play again');
+ if(playing&&mode!=='zen'&&timeLeft<=0&&!won&&!atlasOpen)overlay('THE TIDE TOOK IT',`${foundCount()} of ${scene.diffs.length} proven before the water rose`,'Press R to retry this scene');
 }
 function drawLoupe(){
  // keyboard players get the loupe on their aim, mouse players on the cursor
@@ -537,26 +565,64 @@ function overlay(title,sub,foot){
  rr(340,250,600,210,20);ctx.fillStyle='#0a3542';ctx.fill();ctx.strokeStyle='#ffd166';ctx.lineWidth=3;ctx.stroke();
  txt(title,640,315,40,'#ffe9a8','center',800);txt(sub,640,362,18,'#cfe8ea');txt(foot,640,410,16,'#9fd4d8');
 }
+// ---------- tide atlas: all 240 scenes, proven or waiting ----------
+// One screen proves the depth the footer only claims: a painted
+// thumbnail of every chapter (all six, including the two no gameplay
+// screenshot reaches) and a numbered cell for every one of the 240
+// scenes. Click a cell to play that scene; A or Esc returns.
+let atlasThumbs=null;
+function atlasCell(ch,v){return{x:140+(v%20)*55,y:248+ch*62+Math.floor(v/20)*27,w:52,h:24};}
+function drawAtlas(){
+ ctx.fillStyle='#06222b';ctx.fillRect(0,0,W,H);
+ txt('THE TIDE ATLAS — 240 SCENES',26,34,28,'#ffe9a8','left',800);
+ const proven=cleared.size;
+ txt(`${proven} of 240 scenes proven · 3,000 fair differences · click a scene to play it · A or Esc to return`,26,62,15,'#9fd4d8','left',600);
+ if(!atlasThumbs){atlasThumbs=CHAPTERS.map((ch,i)=>{
+   const keep=scene;scene=makeScene(i,5+i*3);
+   const c=document.createElement('canvas');c.width=602;c.height=452;
+   const main=ctx;ctx=c.getContext('2d');
+   paintPanel({x:0,y:0,w:602,h:452},0);ctx=main;scene=keep;return c;});}
+ CHAPTERS.forEach((ch,i)=>{const bx=26+i*204;
+  // crop the panel's heart so props read at thumbnail size instead of
+  // a pale miniature of the whole picture
+  ctx.save();rr(bx,76,196,118,10);ctx.clip();
+  ctx.drawImage(atlasThumbs[i],80,54,442,266,bx,76,196,118);ctx.restore();
+  rr(bx,76,196,118,10);ctx.strokeStyle=i===scene.chapter?'#ffd166':'rgba(255,209,102,0.45)';
+  ctx.lineWidth=i===scene.chapter?3:1.6;ctx.stroke();
+  txt(`${i+1}. ${ch.name}`,bx+98,206,14,'#ffe9a8');
+  txt(`${10+i} diffs a scene · ${40*(10+i)} in chapter`,bx+98,224,11.5,'#9fd4d8');});
+ CHAPTERS.forEach((ch,i)=>{
+  txt(ch.name,26,266+i*62,13,'#e8f4f4','left');
+  txt(`${Array.from({length:40},(_,v)=>v).filter(v=>cleared.has(i*40+v)).length}/40`,26,284+i*62,12,'#7fe0a8','left');
+  for(let v=0;v<40;v++){const c=atlasCell(i,v),idx=i*40+v;
+   rr(c.x,c.y,c.w,c.h,5);
+   ctx.fillStyle=cleared.has(idx)?'rgba(46,154,92,0.85)':idx===sceneIdx?'#ffd166':'rgba(255,255,255,0.10)';
+   ctx.fill();
+   txt(cleared.has(idx)?'✓ '+(idx+1):String(idx+1),c.x+c.w/2,c.y+c.h/2+1,11,
+    idx===sceneIdx&&!cleared.has(idx)?'#06222b':'#e8f4f4');}});
+ txt('Green is proven, gold is where you stand. Every cell is a real scene with its own name, cast and fair differences.',640,648,14,'#7fb5ba');
+ txt(`Mode: ${mode.toUpperCase()} — G cycles Story (clock and costs), Zen (no clock) and Blitz (half clock, double gains)`,640,674,14,'#9fd4d8');
+}
 // ---------- interaction ----------
 function trySpot(panel,fx,fy,px,py){
- if(paused||won||timeLeft<=0)return;
+ if(paused||won||atlasOpen||(mode!=='zen'&&timeLeft<=0))return;
  // only the clicked picture counts: the empty spot a prop moved from
  // (or where an extra copy is not) used to score as a find
  const d=scene.diffs.find(d=>{if(d.found)return false;const q=diffPos(d,panel);
   return Math.hypot(q.x-fx,(q.y-fy)*1.3)<0.075;});
- if(d){d.found=true;d.foundAt=performance.now();streak++;const gain=100+25*(streak-1);score+=gain;
+ if(d){d.found=true;d.foundAt=performance.now();streak++;const gain=(100+25*(streak-1))*(mode==='blitz'?2:1);score+=gain;
   splashes.push({x:px,y:py,r:8,a:0.95,c:'255,209,102'});
   const hp=diffPos(d,1);
   if(hintMark&&Math.hypot(hintMark.x-hp.x,hintMark.y-hp.y)<0.2)hintMark=null;
   toast=`✓ ${d.label} +${gain}`;toastT=2.4;sfx.found();
-  setStatus(`${toast}. ${10-foundCount()} still hidden.`);
-  if(foundCount()===10){won=true;score+=Math.ceil(timeLeft)*5;cleared.add(sceneIdx);
+  setStatus(`${toast}. ${scene.diffs.length-foundCount()} still hidden.`);
+  if(foundCount()===scene.diffs.length){won=true;if(mode!=='zen')score+=Math.ceil(timeLeft)*5;cleared.add(sceneIdx);
    localStorage.setItem('tide-cleared-v3',JSON.stringify([...cleared]));sfx.win();
-   setStatus(`Case proven. All ten changes found, score ${score}. Press Enter for the next scene.`);}
- }else{wrong++;streak=0;timeLeft=Math.max(0,timeLeft-8);if(!reducedMotion)shake=1;sfx.wrong();
+   setStatus(`Case proven. All ${scene.diffs.length} changes found, score ${score}. Press Enter for the next scene.`);}
+ }else{wrong++;streak=0;timeLeft=Math.max(0,timeLeft-wrongCost());if(!reducedMotion)shake=1;sfx.wrong();
   splashes.push({x:px,y:py,r:6,a:0.9});
-  toast='🌊 Wrong — the water rises, −8 seconds';toastT=2;
-  setStatus(`Wrong. Minus 8 seconds, ${fmtTime(timeLeft)} left.`);}
+  toast=mode==='zen'?'🌊 Not there — zen, no cost':`🌊 Wrong — the water rises, −${wrongCost()} seconds`;toastT=2;
+  setStatus(mode==='zen'?'Wrong. No cost in zen mode.':`Wrong. Minus ${wrongCost()} seconds, ${fmtTime(timeLeft)} left.`);}
 }
 function panelAt(x,y){for(let i=0;i<2;i++){const p=PANELS[i];
  if(x>=p.x&&x<=p.x+p.w&&y>=p.y&&y<=p.y+p.h)return{panel:i,fx:(x-p.x)/p.w,fy:(y-p.y)/p.h};}return null;}
@@ -564,19 +630,28 @@ function toGame(e){const r=cv.getBoundingClientRect();
  return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};}
 cv.addEventListener('pointermove',e=>{mouse=toGame(e);aimVisible=false;});
 cv.addEventListener('pointerdown',e=>{const m=toGame(e);mouse=m;aimVisible=false;cv.focus();
+ if(atlasOpen){for(let i=0;i<6;i++)for(let v=0;v<40;v++){const c=atlasCell(i,v);
+   if(m.x>=c.x&&m.x<=c.x+c.w&&m.y>=c.y&&m.y<=c.y+c.h){atlasOpen=false;loadScene(i*40+v);return;}}
+  atlasOpen=false;return;}
  // chapter strip + buttons: a chapter opens at its first unproven scene
- if(m.y>=618&&m.y<=662){for(let i=0;i<6;i++)if(m.x>=26+i*158&&m.x<=176+i*158){
-   const first=Array.from({length:20},(_,v)=>i*20+v).find(v=>!cleared.has(v));
-   loadScene(first===undefined?i*20:first);return;}
-  if(m.x>=982&&m.x<=1140){useHint();return;}if(m.x>=1148&&m.x<=1254){loupe=!loupe;return;}}
+ if(m.y>=618&&m.y<=662){for(let i=0;i<6;i++)if(m.x>=26+i*132&&m.x<=150+i*132){
+   const first=Array.from({length:PER_CHAPTER},(_,v)=>i*PER_CHAPTER+v).find(v=>!cleared.has(v));
+   loadScene(first===undefined?i*PER_CHAPTER:first);return;}
+  if(m.x>=818&&m.x<=936){cycleMode();return;}
+  if(m.x>=942&&m.x<=1026){atlasOpen=true;return;}
+  if(m.x>=1032&&m.x<=1150){useHint();return;}if(m.x>=1156&&m.x<=1254){loupe=!loupe;return;}}
  const hit=panelAt(m.x,m.y);if(hit){aim={x:hit.fx,y:hit.fy,panel:hit.panel};trySpot(hit.panel,hit.fx,hit.fy,m.x,m.y);}});
-function useHint(){if(hints<=0||paused||won||timeLeft<=0){toast='No compass hints left this scene';toastT=2;return;}
- if(timeLeft<=10){toast='Not enough tide-clock left for a hint (−10s)';toastT=2;return;}
+function cycleMode(){mode=MODES[(MODES.indexOf(mode)+1)%3];
+ localStorage.setItem('tide-mode',mode);loadScene(sceneIdx);
+ toast=mode==='zen'?'🌊 Zen — no clock, no costs':mode==='blitz'?'⚡ Blitz — half clock, double gains, wrong −12s':'🌊 Story — clock and costs';
+ toastT=2.6;setStatus(`Mode ${mode}. ${toast}`);}
+function useHint(){if(hints<=0||paused||won||atlasOpen||(mode!=='zen'&&timeLeft<=0)){toast='No compass hints left this scene';toastT=2;return;}
+ if(mode!=='zen'&&timeLeft<=10){toast='Not enough tide-clock left for a hint (−10s)';toastT=2;return;}
  const left=scene.diffs.filter(d=>!d.found);if(!left.length)return;
- const d=left[Math.floor(Math.random()*left.length)];hints--;timeLeft=Math.max(0,timeLeft-10);
+ const d=left[Math.floor(Math.random()*left.length)];hints--;timeLeft=Math.max(0,timeLeft-hintCost());
  // circle where the change is in the second picture, not where a
  // moved prop used to stand
- hintMark=diffPos(d,1);toast='🧭 The compass circles one change (−10s)';toastT=2.6;sfx.hint();
+ hintMark=diffPos(d,1);toast=hintCost()?'🧭 The compass circles one change (−10s)':'🧭 The compass circles one change';toastT=2.6;sfx.hint();
  setStatus(`Compass hint used, ${hints} left, ${fmtTime(timeLeft)} on the tide clock.`);}
 addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();
@@ -584,10 +659,13 @@ addEventListener('keydown',e=>{
  if(k==='m'){muted=!muted;localStorage.setItem('tide-muted',muted?'1':'0');
   toast=muted?'Sound off':'Sound on';toastT=1.4;return;}
  if(k==='h'){useHint();return;}if(k==='l'){loupe=!loupe;return;}
+ if(k==='a'){atlasOpen=!atlasOpen;setStatus(atlasOpen?'Tide atlas: 240 scenes. Click a scene to play it, A or Escape to return.':'Atlas closed.');return;}
+ if(k==='escape'){atlasOpen=false;return;}
+ if(k==='g'){cycleMode();return;}
  if(k==='r'){loadScene(sceneIdx);return;}
  if(k==='tab'){e.preventDefault();aimVisible=true;aim.panel=1-aim.panel;return;}
  if(k==='enter'){if(won){loadScene(sceneIdx+1);return;}
-  if(timeLeft<=0){loadScene(sceneIdx);return;}
+  if(mode!=='zen'&&timeLeft<=0){loadScene(sceneIdx);return;}
   aimVisible=true;
   const p=PANELS[aim.panel];trySpot(aim.panel,aim.x,aim.y,p.x+aim.x*p.w,p.y+aim.y*p.h);return;}
  const step=0.035;
@@ -596,15 +674,15 @@ addEventListener('keydown',e=>{
  if(k==='arrowright'||k==='d')aim.x=Math.min(0.98,aim.x+step);
  if(k==='arrowup'||k==='w')aim.y=Math.max(0.03,aim.y-step);
  if(k==='arrowdown'||k==='s')aim.y=Math.min(0.97,aim.y+step);
- if(k>='1'&&k<='6'){const base=(+k-1)*20;
-  const first=Array.from({length:20},(_,v)=>base+v).find(v=>!cleared.has(v));
+ if(k>='1'&&k<='6'){const base=(+k-1)*PER_CHAPTER;
+  const first=Array.from({length:PER_CHAPTER},(_,v)=>base+v).find(v=>!cleared.has(v));
   loadScene(first===undefined?base:first);}
 });
 // ---------- screenshot staging (real game states) ----------
 if(SHOT){
  // one consistent story: scene score is this scene only (100 + 25 per
  // streak step), earlier chapters proven in the strip
- const conf={'1':[0,4,475,3,118,0],'2':[40,5,650,4,96,40],'3':[20,4,450,2,132,20],'4':[80,6,850,5,74,80]}[SHOT]||[0,4,475,3,118,0];
+ const conf={'1':[0,4,475,3,118,0],'2':[80,5,650,4,96,80],'3':[40,4,450,2,132,40],'4':[160,6,850,5,74,137]}[SHOT]||[0,4,475,3,118,0];
  loadScene(conf[0]);score=conf[2];streak=conf[3];timeLeft=conf[4];
  cleared=new Set([...Array(conf[5]).keys()]);
  scene.diffs.slice(0,conf[1]).forEach(d=>d.found=true);
@@ -616,6 +694,7 @@ if(SHOT){
    ||scene.diffs.slice(conf[1]).find(d=>d.kind!=='missing'&&d.kind!=='sign')||scene.diffs[conf[1]];
   const dp=diffPos(d,1);mouse={x:p.x+dp.x*p.w,y:p.y+dp.y*p.h};
   toast='🔍 Loupe 2.2× — compare with the left picture';}
+ if(SHOT==='4'){atlasOpen=true;toast='';toastT=0;}
  if(SHOT==='3'){hints=2;
   const left=scene.diffs.filter(d=>!d.found&&['colour','sign','resized','flipped'].includes(d.kind)&&d.x<0.84&&d.y>0.16);
   const d=left.sort((a,b)=>Math.min(...scene.diffs.filter(f=>f.found).map(f=>Math.hypot(f.x-b.x,f.y-b.y)))
@@ -624,14 +703,14 @@ if(SHOT){
  draw();
 }else{
  // resume where the player left off; cleared scenes already persisted
- loadScene(Math.min(119,Math.max(0,parseInt(localStorage.getItem('tide-scene-v3')||'0',10)||0)));
+ loadScene(Math.min(239,Math.max(0,parseInt(localStorage.getItem('tide-scene-v3')||'0',10)||0)));
  let last=performance.now();
  (function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
-  if(playing&&!paused&&!won&&timeLeft>0){timeLeft=Math.max(0,timeLeft-dt);
+  if(playing&&!paused&&!won&&!atlasOpen&&mode!=='zen'&&timeLeft>0){timeLeft=Math.max(0,timeLeft-dt);
    const sec=Math.ceil(timeLeft);
    if(sec!==lastTickSec){lastTickSec=sec;
     if(sec<=10&&sec>0)beep(1175,0.07,'sine',0.03);
-    if(sec===0)setStatus(`The tide took it. ${foundCount()} of 10 proven. Press R to retry.`);}}
+    if(sec===0)setStatus(`The tide took it. ${foundCount()} of ${scene.diffs.length} proven. Press R to retry.`);}}
   if(toastT>0)toastT-=dt;if(shake>0)shake=Math.max(0,shake-dt*3);
   splashes=splashes.filter(s=>(s.r+=dt*90,s.a-=dt*1.6,s.a>0));
   draw();requestAnimationFrame(loop);})(last);
